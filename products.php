@@ -18,7 +18,8 @@ checkAccess(['admin', 'inventory']);
         html, body {
             height: 100%;
             margin: 0;
-            overflow: hidden;   /* ← tidak ada scroll di luar tabel */
+            overflow: hidden;
+            /* Penting: overflow:hidden pada html/body TIDAK memblokir position:fixed */
         }
 
         /* Wrapper utama: kolom vertikal, isi tinggi layar */
@@ -227,6 +228,105 @@ checkAccess(['admin', 'inventory']);
             50%      { background: #fc8181; }
         }
 
+        /* Tombol scan pakai kamera HP — di samping tombol scan USB/BT */
+        .btn-scan-camera {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 14px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-left: 1px solid rgba(255,255,255,.25);
+            border-radius: 0 6px 6px 0;
+            cursor: pointer;
+            font-size: 17px;
+            transition: background .2s;
+            position: relative;
+        }
+        .btn-scan-camera:hover { background: #4c51bf; }
+        .btn-scan-camera::after {
+            content: attr(data-tip);
+            position: absolute;
+            bottom: calc(100% + 6px);
+            right: 0;
+            background: #2d3748;
+            color: #fff;
+            font-size: 11px;
+            white-space: nowrap;
+            padding: 4px 8px;
+            border-radius: 4px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .2s;
+        }
+        .btn-scan-camera:hover::after { opacity: 1; }
+        /* Saat ada 2 tombol (USB scan + kamera), tombol scan USB jadi persegi biasa */
+        .barcode-input-wrap .btn-scan { border-radius: 0; }
+        .barcode-input-wrap .btn-scan-camera { border-radius: 0 6px 6px 0; }
+
+        /* ── MODAL SCAN KAMERA (HP) ── */
+        #modal-camera-scan .modal-content { max-width: 420px; }
+        .camera-scan-body {
+            position: relative;
+            background: #000;
+        }
+        #camera-scan-video-wrap {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            background: #000;
+            overflow: hidden;
+        }
+        #camera-scan-reader { width: 100%; height: 100%; }
+        #camera-scan-reader video {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover;
+        }
+        .scan-frame-overlay {
+            position: absolute;
+            inset: 22% 10%;
+            border: 3px solid #48bb78;
+            border-radius: 12px;
+            box-shadow: 0 0 0 2000px rgba(0,0,0,.45);
+            pointer-events: none;
+        }
+        .camera-scan-hint {
+            position: absolute;
+            bottom: 10px; left: 0; right: 0;
+            text-align: center;
+            color: white;
+            font-size: 12px;
+            font-weight: 600;
+            text-shadow: 0 1px 3px rgba(0,0,0,.7);
+            pointer-events: none;
+        }
+        .camera-scan-controls {
+            display: flex;
+            gap: 8px;
+            padding: 12px 16px;
+            background: white;
+            border-radius: 0 0 12px 12px;
+        }
+        .btn-cam-control {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #e2e8f0;
+            background: #f7fafc;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #4a5568;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: background .15s;
+        }
+        .btn-cam-control:hover { background: #edf2f7; }
+
         /* Tooltip kecil di btn scan */
         .btn-scan::after {
             content: attr(data-tip);
@@ -341,6 +441,85 @@ checkAccess(['admin', 'inventory']);
             border: 1px solid #e2e8f0;
             font-size: 12px;
             align-items: center;
+        }
+
+        /* ── INFO KATEGORI BUTTON ── */
+        .btn-info-kategori {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 11px;
+            background: #ebf8ff;
+            color: #2b6cb0;
+            border: 1.5px solid #90cdf4;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 600;
+            font-family: inherit;
+            transition: all .18s;
+            white-space: nowrap;
+            margin-left: auto;
+        }
+        .btn-info-kategori:hover { background:#bee3f8; border-color:#63b3ed; }
+
+        /* ── MODAL INFO KATEGORI ── */
+        #modal-info-kategori {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9999999;
+            background: rgba(0,0,0,0.55);
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            box-sizing: border-box;
+        }
+        #modal-info-kategori.is-open { display: flex !important; }
+
+        .info-modal-box {
+            background: white;
+            width: 100%;
+            max-width: 680px;
+            border-radius: 14px;
+            box-shadow: 0 12px 48px rgba(0,0,0,0.24);
+            overflow: hidden;
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .info-modal-header {
+            background: linear-gradient(135deg,#2b6cb0,#4299e1);
+            padding: 13px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .info-modal-body {
+            padding: 18px 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .info-modal-body::-webkit-scrollbar { width: 6px; }
+        .info-modal-body::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 3px; }
+        .info-modal-body::-webkit-scrollbar-thumb { background: #a0aec0; border-radius: 3px; }
+
+        .info-cat-card { border-radius: 10px; overflow: hidden; margin-bottom: 12px; }
+        .info-cat-header { padding: 10px 14px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid; }
+        .info-cat-body { padding: 12px 14px; }
+        .info-thr-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 10px; }
+        .info-thr-cell { border-radius: 8px; padding: 9px 11px; text-align: center; }
+        .info-thr-label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+        .info-thr-val { font-size: 13px; font-weight: 700; line-height: 1.2; }
+        .info-thr-sub { font-size: 10px; color: #718096; margin-top: 2px; }
+        .info-note { font-size: 11px; border-left: 3px solid; padding: 6px 10px; border-radius: 0 6px 6px 0; }
+
+        @media (max-width: 768px) {
+            .info-thr-grid { grid-template-columns: 1fr 1fr; }
+            #modal-info-kategori { padding: 0; align-items: flex-end; }
+            .info-modal-box { max-width: 100%; border-radius: 18px 18px 0 0; max-height: 94vh; }
+            .info-modal-header { border-radius: 18px 18px 0 0; }
         }
 
         /* ============================================================
@@ -489,8 +668,7 @@ checkAccess(['admin', 'inventory']);
                 box-sizing: border-box;
                 padding: 11px 12px;
                 min-width: unset;
-            }
-            .search-bar .btn-cari { width: 100%; justify-content: center; padding: 12px; font-size: 15px; }
+            }            .search-bar .btn-cari { width: 100%; justify-content: center; padding: 12px; font-size: 15px; }
 
             /* Tabel: scroll horizontal, font kecil */
             #products-table thead th,
@@ -589,38 +767,38 @@ checkAccess(['admin', 'inventory']);
                 </button>
             </div>
 
-            <!-- FIFO Legend -->
-            <div class="fifo-legend">
-                <strong style="margin-right:2px;"><i class="fas fa-clock"></i> FIFO:</strong>
-                <span class="fifo-badge fifo-safe">🧊 &gt;90 hari</span>
-                <span class="fifo-badge fifo-good">✅ 31–90 hari</span>
-                <span class="fifo-badge fifo-warning">⚠️ 8–30 hari</span>
-                <span class="fifo-badge fifo-critical">🚨 1–7 hari</span>
-                <span class="fifo-badge fifo-expired">💀 Expired</span>
-                <span class="fifo-badge fifo-no-date">— Belum diset</span>
-            </div>
-
             <!-- Search -->
             <div class="search-bar">
                 <div class="search-bar-input-wrap">
                     <i class="fas fa-search search-icon"></i>
-                    <input type="text" id="search-product" placeholder="Cari barcode / nama / kategori...">
+                    <input type="text" id="search-product" placeholder="Cari barcode / nama / kategori / tipe...">
                 </div>
                 <select id="filter-category">
                     <option value="">Semua Kategori</option>
-                    <option value="Bahan Pokok">Bahan Pokok</option>
-                    <option value="Minyak">Minyak</option>
-                    <option value="Protein">Protein</option>
-                    <option value="Makanan Instan">Makanan Instan</option>
-                    <option value="Minuman">Minuman</option>
-                    <option value="Snack">Snack</option>
-                    <option value="Bumbu">Bumbu</option>
-                    <option value="Lainnya">Lainnya</option>
+                    <option value="Fresh Stock">🔴 Fresh Stock</option>
+                    <option value="Active Stock">🟡 Active Stock</option>
+                    <option value="Longlife Stock">🟢 Longlife Stock</option>
+                </select>
+                <select id="filter-type">
+                    <option value="">Semua Tipe</option>
+                    <!-- opsi diinjeksi oleh populateFilterTipe() di product.js -->
                 </select>
                 <button type="button" onclick="loadProducts()" class="btn-cari">
                     <i class="fas fa-search"></i> Cari
                 </button>
             </div>
+
+        <!-- ── FIFO LEGEND + TOMBOL INFO ALERT ── -->
+        <div class="fifo-legend">
+            <span style="font-weight:700;color:#4a5568;font-size:11px;">Status Expired:</span>
+            <span style="background:#c6f6d5;color:#276749;border:1px solid #9ae6b4;padding:3px 10px;border-radius:10px;font-weight:700;font-size:11px;">🟢 Aman</span>
+            <span style="background:#fefcbf;color:#744210;border:1px solid #f6e05e;padding:3px 10px;border-radius:10px;font-weight:700;font-size:11px;">🟡 Peringatan</span>
+            <span style="background:#fed7d7;color:#9b2c2c;border:1px solid #fc8181;padding:3px 10px;border-radius:10px;font-weight:700;font-size:11px;">🔴 Kritis</span>
+            <span style="background:#2d3748;color:#fc8181;border:1px solid #4a5568;padding:3px 10px;border-radius:10px;font-weight:700;font-size:11px;">⚫ Expired</span>
+            <button type="button" class="btn-info-kategori" onclick="document.getElementById('modal-info-kategori').style.cssText='display:flex!important;position:fixed;inset:0;z-index:9999999;background:rgba(0,0,0,0.55);align-items:center;justify-content:center;padding:16px;box-sizing:border-box;'">
+                <i class="fas fa-question-circle"></i> Info Jangka Waktu Alert
+            </button>
+        </div>
 
         </div><!-- /static-area -->
 
@@ -636,18 +814,19 @@ checkAccess(['admin', 'inventory']);
                         <th>Barcode</th>
                         <th>Nama Produk</th>
                         <th>Kategori</th>
+                        <th>Tipe Produk</th>
                         <th>Stok</th>
                         <th>Harga Beli</th>
                         <th>Harga Jual</th>
                         <th>Satuan</th>
                         <th>Ditambahkan Oleh</th>
-                        <th><i class="fas fa-clock"></i> FIFO / Expired</th>
+                        <th>Status</th>
                         <th>Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td colspan="10" style="text-align:center;padding:40px;color:#718096;">
+                        <td colspan="12" style="text-align:center;padding:40px;color:#718096;">
                             <i class="fas fa-spinner fa-spin"></i> Memuat data produk...
                         </td>
                     </tr>
@@ -687,6 +866,10 @@ checkAccess(['admin', 'inventory']);
                                         data-tip="Aktifkan mode scan (USB/Bluetooth scanner)">
                                     <i class="fas fa-qrcode"></i>
                                 </button>
+                                <button type="button" id="btn-camera-scan-product" class="btn-scan-camera"
+                                        data-tip="Scan pakai kamera HP" onclick="openCameraScanner()">
+                                    <i class="fas fa-camera"></i>
+                                </button>
                             </div>
                             <div class="scan-status" id="scan-status">
                                 <i class="fas fa-circle blink"></i>
@@ -700,16 +883,18 @@ checkAccess(['admin', 'inventory']);
                         </div>
 
                         <div class="form-group">
-                            <label>Kategori</label>
-                            <select id="category">
-                                <option value="Bahan Pokok">Bahan Pokok</option>
-                                <option value="Minyak">Minyak</option>
-                                <option value="Protein">Protein</option>
-                                <option value="Makanan Instan">Makanan Instan</option>
-                                <option value="Minuman">Minuman</option>
-                                <option value="Snack">Snack</option>
-                                <option value="Bumbu">Bumbu</option>
-                                <option value="Lainnya">Lainnya</option>
+                            <label><i class="fas fa-tag"></i> Kategori *</label>
+                            <select id="category" required>
+                                <!-- opsi diinjeksi oleh injectKategoriOptions() di product.js -->
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label><i class="fas fa-tags"></i> Tipe Produk
+                                <small style="color:#718096;font-weight:400;">(jenis barang)</small>
+                            </label>
+                            <select id="product_type">
+                                <!-- opsi diinjeksi oleh injectTipeProdukOptions() di product.js -->
                             </select>
                         </div>
 
@@ -805,65 +990,256 @@ checkAccess(['admin', 'inventory']);
 </div>
 
 
+
+<!-- ══════════════════════════════════════════
+     MODAL INFO JANGKA WAKTU ALERT KATEGORI
+══════════════════════════════════════════ -->
+<div id="modal-info-kategori" onclick="if(event.target===this)this.style.display='none'">
+    <div class="info-modal-box">
+
+        <div class="info-modal-header">
+            <div style="color:white;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px;">
+                <i class="fas fa-clock"></i> Jangka Waktu Alert Berdasarkan Kategori
+            </div>
+            <button id="btn-close-info-modal" onclick="document.getElementById('modal-info-kategori').style.display='none'" style="background:none;border:none;color:rgba(255,255,255,.85);font-size:26px;line-height:1;cursor:pointer;padding:0 4px;">&times;</button>
+        </div>
+
+        <div class="info-modal-body">
+
+            <p style="font-size:12.5px;color:#4a5568;margin:0 0 14px;line-height:1.6;">
+                Sistem menentukan status alert berdasarkan <strong>persentase sisa masa simpan</strong>.
+                Setiap kategori produk memiliki ambang batas yang berbeda sesuai sifatnya.
+            </p>
+
+            <!-- Legend status -->
+            <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px;padding:9px 13px;
+                        background:#f7fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:11px;align-items:center;">
+                <span style="font-weight:700;color:#4a5568;margin-right:2px;">Status:</span>
+                <span style="background:#c6f6d5;color:#276749;border:1px solid #9ae6b4;
+                             padding:3px 10px;border-radius:10px;font-weight:700;">🟢 Aman</span>
+                <span style="background:#fefcbf;color:#744210;border:1px solid #f6e05e;
+                             padding:3px 10px;border-radius:10px;font-weight:700;">🟡 Peringatan</span>
+                <span style="background:#fed7d7;color:#9b2c2c;border:1px solid #fc8181;
+                             padding:3px 10px;border-radius:10px;font-weight:700;">🔴 Kritis</span>
+                <span style="background:#2d3748;color:#fc8181;border:1px solid #4a5568;
+                             padding:3px 10px;border-radius:10px;font-weight:700;">⚫ Expired</span>
+            </div>
+
+            <!-- ── FRESH STOCK ── -->
+            <div class="info-cat-card" style="border:1.5px solid #fc8181;">
+                <div class="info-cat-header" style="background:linear-gradient(135deg,#fff5f5,#fed7d7);border-color:#fc8181;">
+                    <span style="background:#e53e3e;color:white;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;">FRESH STOCK</span>
+                    <span style="font-size:11px;color:#9b2c2c;">Barang sensitif — buang saat tidak layak</span>
+                </div>
+                <div class="info-cat-body">
+                    <div class="info-thr-grid">
+                        <div class="info-thr-cell" style="background:#f7fafc;border:1px solid #e2e8f0;">
+                            <div class="info-thr-label" style="color:#a0aec0;">Default Simpan</div>
+                            <div class="info-thr-val" style="color:#2d3748;">14 hari</div>
+                            <div class="info-thr-sub">shelf life default</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#f0fff4;border:1px solid #9ae6b4;">
+                            <div class="info-thr-label" style="color:#276749;">🟢 Aman</div>
+                            <div class="info-thr-val" style="color:#276749;">&gt; 50%</div>
+                            <div class="info-thr-sub">sisa masa simpan</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#fffbeb;border:1px solid #f6e05e;">
+                            <div class="info-thr-label" style="color:#975a16;">🟡 Peringatan</div>
+                            <div class="info-thr-val" style="color:#975a16;">≤ 50%</div>
+                            <div class="info-thr-sub">min. 3 hari tersisa</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#fff5f5;border:1px solid #fc8181;">
+                            <div class="info-thr-label" style="color:#c53030;">🔴 Kritis</div>
+                            <div class="info-thr-val" style="color:#c53030;">≤ 25%</div>
+                            <div class="info-thr-sub">min. 1 hari tersisa</div>
+                        </div>
+                    </div>
+                    <div class="info-note" style="background:#fff5f5;border-color:#e53e3e;color:#9b2c2c;">
+                        <i class="fas fa-lightbulb"></i>
+                        <strong>Contoh (14 hari):</strong> Peringatan mulai hari ke-7, Kritis di hari ke-3 &nbsp;|&nbsp;
+                        <strong>Tindakan:</strong> Prioritas jual atau buang segera
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── ACTIVE STOCK ── -->
+            <div class="info-cat-card" style="border:1.5px solid #f6ad55;">
+                <div class="info-cat-header" style="background:linear-gradient(135deg,#fffbeb,#feebc8);border-color:#f6ad55;">
+                    <span style="background:#ed8936;color:white;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;">ACTIVE STOCK</span>
+                    <span style="font-size:11px;color:#975a16;">Kemasan pabrik — retur ke supplier saat expired</span>
+                </div>
+                <div class="info-cat-body">
+                    <div class="info-thr-grid">
+                        <div class="info-thr-cell" style="background:#f7fafc;border:1px solid #e2e8f0;">
+                            <div class="info-thr-label" style="color:#a0aec0;">Default Simpan</div>
+                            <div class="info-thr-val" style="color:#2d3748;">365 hari</div>
+                            <div class="info-thr-sub">shelf life default</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#f0fff4;border:1px solid #9ae6b4;">
+                            <div class="info-thr-label" style="color:#276749;">🟢 Aman</div>
+                            <div class="info-thr-val" style="color:#276749;">&gt; 20%</div>
+                            <div class="info-thr-sub">sisa masa simpan</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#fffbeb;border:1px solid #f6e05e;">
+                            <div class="info-thr-label" style="color:#975a16;">🟡 Peringatan</div>
+                            <div class="info-thr-val" style="color:#975a16;">≤ 20%</div>
+                            <div class="info-thr-sub">min. 30 hari tersisa</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#fff5f5;border:1px solid #fc8181;">
+                            <div class="info-thr-label" style="color:#c53030;">🔴 Kritis</div>
+                            <div class="info-thr-val" style="color:#c53030;">≤ 10%</div>
+                            <div class="info-thr-sub">min. 14 hari tersisa</div>
+                        </div>
+                    </div>
+                    <div class="info-note" style="background:#fffbeb;border-color:#ed8936;color:#975a16;">
+                        <i class="fas fa-lightbulb"></i>
+                        <strong>Contoh (365 hari):</strong> Peringatan mulai hari ke-73, Kritis di hari ke-36 &nbsp;|&nbsp;
+                        <strong>Tindakan:</strong> Siapkan proses retur ke supplier
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── LONGLIFE STOCK ── -->
+            <div class="info-cat-card" style="border:1.5px solid #9ae6b4;margin-bottom:0;">
+                <div class="info-cat-header" style="background:linear-gradient(135deg,#f0fff4,#c6f6d5);border-color:#9ae6b4;">
+                    <span style="background:#276749;color:white;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;">LONGLIFE STOCK</span>
+                    <span style="font-size:11px;color:#276749;">Barang tahan lama — cek kondisi fisik saat expired</span>
+                </div>
+                <div class="info-cat-body">
+                    <div class="info-thr-grid">
+                        <div class="info-thr-cell" style="background:#f7fafc;border:1px solid #e2e8f0;">
+                            <div class="info-thr-label" style="color:#a0aec0;">Default Simpan</div>
+                            <div class="info-thr-val" style="color:#2d3748;">730 hari</div>
+                            <div class="info-thr-sub">shelf life default</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#f0fff4;border:1px solid #9ae6b4;">
+                            <div class="info-thr-label" style="color:#276749;">🟢 Aman</div>
+                            <div class="info-thr-val" style="color:#276749;">&gt; 15%</div>
+                            <div class="info-thr-sub">sisa masa simpan</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#fffbeb;border:1px solid #f6e05e;">
+                            <div class="info-thr-label" style="color:#975a16;">🟡 Peringatan</div>
+                            <div class="info-thr-val" style="color:#975a16;">≤ 15%</div>
+                            <div class="info-thr-sub">min. 14 hari tersisa</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#fff5f5;border:1px solid #fc8181;">
+                            <div class="info-thr-label" style="color:#c53030;">🔴 Kritis</div>
+                            <div class="info-thr-val" style="color:#c53030;">≤ 5%</div>
+                            <div class="info-thr-sub">min. 7 hari tersisa</div>
+                        </div>
+                    </div>
+                    <div class="info-note" style="background:#f0fff4;border-color:#48bb78;color:#276749;">
+                        <i class="fas fa-lightbulb"></i>
+                        <strong>Contoh (730 hari):</strong> Peringatan mulai hari ke-109, Kritis di hari ke-36 &nbsp;|&nbsp;
+                        <strong>Tindakan:</strong> Periksa kondisi fisik, pertimbangkan diskon jual
+                    </div>
+                </div>
+            </div>
+
+        </div><!-- /info-modal-body -->
+    </div><!-- /info-modal-box -->
+</div><!-- /#modal-info-kategori -->
+
+
+<!-- ═══════════════════════════════════════
+     MODAL SCAN KAMERA (HP)
+═══════════════════════════════════════ -->
+<div id="modal-camera-scan" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3><i class="fas fa-camera"></i> Scan via Kamera HP</h3>
+            <button type="button" class="close-btn" onclick="closeCameraScanner()">&times;</button>
+        </div>
+        <div class="camera-scan-body">
+            <div id="camera-scan-video-wrap">
+                <div id="camera-scan-reader"></div>
+                <div class="scan-frame-overlay"></div>
+                <div class="camera-scan-hint">Arahkan kamera ke barcode produk</div>
+            </div>
+        </div>
+        <div class="camera-scan-controls">
+            <button type="button" class="btn-cam-control" onclick="switchCameraScanner()">
+                <i class="fas fa-sync-alt"></i> Ganti Kamera
+            </button>
+            <button type="button" class="btn-cam-control" id="btn-torch"
+                    onclick="toggleTorchScanner()" style="display:none;">
+                <i class="fas fa-bolt"></i> Lampu
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- ═══ JS ═══ -->
-<script src="js/product.js?v=3.2.<?php echo time(); ?>"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="js/product.js?v=3.7.<?php echo time(); ?>"></script>
 
 <script>
-/* ── Semua event listener dipasang setelah DOM ready ── */
-document.addEventListener('DOMContentLoaded', function () {
+/* ── Helper: bind event hanya jika elemen ada ── */
+function _on(id, evt, fn) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener(evt, fn);
+    else console.warn('[products.php] Elemen tidak ditemukan: #' + id);
+}
 
-    /* Tombol utama */
-    document.getElementById('btn-tambah-produk').addEventListener('click', showAddProductModal);
-    document.getElementById('btn-close-modal').addEventListener('click', closeModal);
-    document.getElementById('btn-batal').addEventListener('click', closeModal);
-    document.getElementById('btn-simpan').addEventListener('click', saveProduct);
+/* ── Init semua event listener ── */
+function _initPage() {
+
+    /* ── Tombol utama — guard: cek fungsi dari product.js ── */
+    /* Catatan: handler modal info kategori sudah di-handle di product.js via event delegation */
+    _on('btn-tambah-produk', 'click', function () {
+        if (typeof showAddProductModal === 'function') showAddProductModal();
+        else console.error('[products.php] showAddProductModal tidak ditemukan — cek product.js');
+    });
+    _on('btn-close-modal', 'click', function () {
+        if (typeof closeModal === 'function') closeModal();
+    });
+    _on('btn-batal', 'click', function () {
+        if (typeof closeModal === 'function') closeModal();
+    });
+    _on('btn-simpan', 'click', function () {
+        if (typeof saveProduct === 'function') saveProduct();
+        else console.error('[products.php] saveProduct tidak ditemukan — cek product.js');
+    });
 
     /* Tutup modal klik backdrop */
-    document.getElementById('product-modal').addEventListener('click', function (e) {
-        if (e.target === this) closeModal();
+    _on('product-modal', 'click', function (e) {
+        if (e.target === this && typeof closeModal === 'function') closeModal();
     });
 
     /* FIFO sync */
-    document.getElementById('entry_date').addEventListener('change', syncFifo);
-    document.getElementById('shelf_life_days').addEventListener('input', syncFifo);
-    document.getElementById('expired_date').addEventListener('change', syncFromExpired);
+    _on('entry_date',      'change', function () { if (typeof syncFifo === 'function') syncFifo(); });
+    _on('shelf_life_days', 'input',  function () { if (typeof syncFifo === 'function') syncFifo(); });
+    _on('expired_date',    'change', function () { if (typeof syncFromExpired === 'function') syncFromExpired(); });
 
     /* Search */
-    document.getElementById('search-product').addEventListener('keyup', function (e) {
-        if (e.key === 'Enter') loadProducts();
+    _on('search-product', 'keyup', function (e) {
+        if (e.key === 'Enter' && typeof loadProducts === 'function') loadProducts();
     });
-    document.getElementById('filter-category').addEventListener('change', loadProducts);
+    _on('filter-category', 'change', function () {
+        if (typeof loadProducts === 'function') loadProducts();
+    });
+    _on('filter-type', 'change', function () {
+        if (typeof loadProducts === 'function') loadProducts();
+    });
 
     /* ── BARCODE SCANNER ── */
-    initBarcodeScanner();
+    if (typeof initBarcodeScanner === 'function') initBarcodeScanner();
 
     /* Swipe hint hanya di mobile */
     if (window.innerWidth <= 768) {
-        const hint = document.querySelector('.swipe-hint');
+        var hint = document.querySelector('.swipe-hint');
         if (hint) hint.style.display = 'block';
     }
-});
+}
 
-/* ─────────────────────────────────────────
-   FIFO AUTO-SYNC
-───────────────────────────────────────── */
-function syncFifo() {
-    const entry = document.getElementById('entry_date').value;
-    const shelf = parseInt(document.getElementById('shelf_life_days').value);
-    if (entry && shelf > 0) {
-        const d = new Date(entry);
-        d.setDate(d.getDate() + shelf);
-        document.getElementById('expired_date').value = d.toISOString().split('T')[0];
-    }
+/* Jalankan: jika DOM belum siap tunggu event, jika sudah langsung jalan */
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _initPage);
+} else {
+    _initPage();
 }
-function syncFromExpired() {
-    const entry   = document.getElementById('entry_date').value;
-    const expired = document.getElementById('expired_date').value;
-    if (entry && expired) {
-        const diff = Math.ceil((new Date(expired) - new Date(entry)) / 86400000);
-        if (diff > 0) document.getElementById('shelf_life_days').value = diff;
-    }
-}
+
+/* syncFifo & syncFromExpired dipindah ke product.js */
 
 /* ─────────────────────────────────────────
    BARCODE SCANNER LOGIC

@@ -1,18 +1,153 @@
 <?php
-/**
- * EMERGENCY ADMIN RESET/REGISTER
- * Hanya untuk localhost/development saja!
- * HAPUS FILE INI SETELAH DIGUNAKAN!
- */
 
-$allowed_ips = ['127.0.0.1', '::1', 'localhost'];
-$client_ip   = $_SERVER['REMOTE_ADDR'];
-$is_localhost = in_array($client_ip, $allowed_ips) || strpos($_SERVER['HTTP_HOST'], 'localhost') !== false;
+// ---------- KONFIGURASI KEAMANAN ----------
+// Ganti kode rahasia ini dengan yang Anda inginkan (minimal 12 karakter)
+define('EMERGENCY_ACCESS_CODE', '123'); 
 
-if (!$is_localhost) {
-    die('⚠️ Akses ditolak! File ini hanya bisa diakses dari localhost.');
+// ---------- PROSES AUTENTIKASI ----------
+session_start();
+
+// Handle logout — HARUS di paling atas, sebelum ada output HTML apa pun,
+// supaya session_destroy() dan header('Location') bisa jalan dengan benar.
+if (isset($_GET['logout'])) {
+    session_destroy();
+    header('Location: ' . $_SERVER['PHP_SELF']);
+    exit;
 }
 
+$is_authenticated = isset($_SESSION['emergency_auth']) && $_SESSION['emergency_auth'] === true;
+
+// Jika kode akses dikirim (baik standalone maupun bareng action dari AJAX modal),
+// validasi langsung di sini supaya request yang sama bisa lanjut diproses
+// (tidak pakai redirect, karena redirect tidak berguna untuk fetch()/AJAX).
+if (!$is_authenticated && isset($_POST['auth_code'])) {
+    if ($_POST['auth_code'] === EMERGENCY_ACCESS_CODE) {
+        $_SESSION['emergency_auth'] = true;
+        $is_authenticated = true;
+    } else {
+        $auth_error = 'Kode akses salah!';
+    }
+}
+
+// Jika request ini datang dari modal AJAX (ada 'action') tapi belum/tidak terautentikasi,
+// balikin pesan error dalam format yang bisa dibaca JS (div.message), bukan halaman auth penuh.
+if (!$is_authenticated && isset($_POST['action'])) {
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<div class="message error"><i class="fas fa-times-circle"></i><div>Kode akses darurat salah atau belum diisi.</div></div>';
+    exit;
+}
+
+// Jika belum login (dan ini bukan request action AJAX), tampilkan form login sederhana
+if (!$is_authenticated) {
+    ?>
+    <!DOCTYPE html>
+    <html lang="id">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Emergency Access — Grosir Sembako</title>
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+        <style>
+            * { box-sizing: border-box; margin: 0; padding: 0; }
+            body {
+                font-family: 'Plus Jakarta Sans', sans-serif;
+                min-height: 100vh;
+                background: #0f1117;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 20px;
+            }
+            .auth-box {
+                background: white;
+                max-width: 400px;
+                width: 100%;
+                padding: 40px 32px;
+                border-radius: 16px;
+                box-shadow: 0 20px 60px rgba(0,0,0,.5);
+                text-align: center;
+            }
+            .auth-box .icon {
+                font-size: 48px;
+                margin-bottom: 12px;
+            }
+            .auth-box h1 {
+                font-size: 20px;
+                font-weight: 800;
+                color: #1a1d2e;
+                margin-bottom: 4px;
+            }
+            .auth-box p {
+                color: #718096;
+                font-size: 14px;
+                margin-bottom: 24px;
+            }
+            .auth-box .error {
+                background: #fed7d7;
+                color: #742a2a;
+                padding: 10px 14px;
+                border-radius: 8px;
+                font-size: 13px;
+                margin-bottom: 16px;
+                border: 1px solid #fc8181;
+            }
+            .auth-box input {
+                width: 100%;
+                padding: 12px 16px;
+                border: 2px solid #e2e8f0;
+                border-radius: 8px;
+                font-size: 14px;
+                font-family: inherit;
+                outline: none;
+                transition: border-color .2s;
+                margin-bottom: 16px;
+            }
+            .auth-box input:focus {
+                border-color: #667eea;
+                box-shadow: 0 0 0 3px rgba(102,126,234,.15);
+            }
+            .auth-box button {
+                width: 100%;
+                padding: 12px;
+                background: linear-gradient(135deg,#667eea,#553c9a);
+                color: white;
+                border: none;
+                border-radius: 8px;
+                font-size: 15px;
+                font-weight: 700;
+                font-family: inherit;
+                cursor: pointer;
+                transition: opacity .2s;
+            }
+            .auth-box button:hover { opacity: .85; }
+        </style>
+    </head>
+    <body>
+        <div class="auth-box">
+            <div class="icon">🔐</div>
+            <h1>Emergency Access</h1>
+            <p>Masukkan kode akses darurat untuk melanjutkan</p>
+            <?php if (isset($auth_error)): ?>
+                <div class="error">⚠️ <?php echo $auth_error; ?></div>
+            <?php endif; ?>
+            <form method="POST">
+                <input type="password" name="auth_code" placeholder="Kode akses" required autofocus>
+                <button type="submit">Verifikasi</button>
+            </form>
+        </div>
+    </body>
+    </html>
+    <?php
+    exit;
+}
+
+// Jika berhasil login lewat form standalone (bukan AJAX action), redirect biar rapi
+if (isset($_POST['auth_code']) && $is_authenticated && !isset($_POST['action'])) {
+    header('Location: ' . $_SERVER['PHP_SELF']);
+    exit;
+}
+
+// ---------- LANJUTKAN KE PANEL UTAMA (setelah autentikasi) ----------
 require_once 'backend/config/database.php';
 
 $message      = '';
@@ -144,7 +279,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             color: #1a1d2e;
         }
 
-        /* ── TOP ALERT BANNER ── */
         .danger-banner {
             max-width: 960px;
             margin: 0 auto 20px;
@@ -162,7 +296,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .danger-banner i { font-size: 20px; flex-shrink: 0; }
         .danger-banner strong { font-size: 14px; display: block; margin-bottom: 2px; }
 
-        /* ── CONTAINER ── */
         .container {
             max-width: 960px;
             margin: 0 auto;
@@ -172,7 +305,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             box-shadow: 0 20px 60px rgba(0,0,0,.45);
         }
 
-        /* ── HEADER ── */
         .page-header {
             background: linear-gradient(135deg,#1a1f35 0%,#2d3561 100%);
             padding: 28px 32px;
@@ -194,7 +326,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .header-text h1 { font-size: 20px; font-weight: 800; color: white; margin-bottom: 4px; }
         .header-text p  { font-size: 13px; color: rgba(255,255,255,.5); }
 
-        /* ── SYSTEM INFO BAR ── */
         .sys-bar {
             background: #f8fafc;
             border-bottom: 1px solid #e2e8f0;
@@ -208,7 +339,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .sys-bar span { display: flex; align-items: center; gap: 5px; }
         .sys-bar i { color: #a0aec0; }
 
-        /* ── MESSAGE ── */
         .msg-area { padding: 20px 28px 0; }
         .message {
             display: flex;
@@ -227,7 +357,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .message.error   { background: #fed7d7; color: #742a2a; border: 1px solid #fc8181; }
         .message.info    { background: #ebf8ff; color: #2a4365; border: 1px solid #bee3f8; }
 
-        /* ── CONTENT GRID ── */
         .content {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -235,7 +364,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             padding: 24px 28px;
         }
 
-        /* ── CARD ── */
         .card {
             background: #fafbfc;
             border: 1px solid #e2e8f0;
@@ -268,7 +396,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         .divider { height: 1px; background: #e2e8f0; margin: 16px 0; }
 
-        /* ── FORM ── */
         .fgroup { margin-bottom: 14px; }
         .fgroup label {
             display: block;
@@ -297,7 +424,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             box-shadow: 0 0 0 3px rgba(102,126,234,.12);
         }
 
-        /* ── BUTTONS ── */
         .btn {
             width: 100%;
             padding: 11px 16px;
@@ -321,7 +447,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .btn-green  { background: linear-gradient(135deg,#48bb78,#276749); color: white; box-shadow: 0 4px 12px rgba(72,187,120,.3); }
         .btn-purple { background: linear-gradient(135deg,#667eea,#553c9a); color: white; box-shadow: 0 4px 12px rgba(102,126,234,.3); }
 
-        /* ── USER TABLE ── */
         .user-table {
             width: 100%;
             border-collapse: collapse;
@@ -355,7 +480,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .badge-ok  { background: #c6f6d5; color: #22543d; }
         .badge-off { background: #fed7d7; color: #742a2a; }
 
-        /* ── FOOTER ── */
         .page-footer {
             background: #f8fafc;
             border-top: 1px solid #e2e8f0;
@@ -371,7 +495,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .page-footer a:hover { text-decoration: underline; }
         .footer-warn { color: #c53030 !important; font-weight: 600 !important; }
 
-        /* ── RESPONSIVE ── */
         @media (max-width: 600px) {
             body { padding: 14px 12px 30px; }
             .content { padding: 16px 16px; gap: 14px; }
@@ -384,7 +507,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body>
 
-    <!-- Danger banner -->
     <div class="danger-banner">
         <i class="fas fa-radiation-alt"></i>
         <div>
@@ -395,7 +517,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="container">
 
-        <!-- Header -->
         <div class="page-header">
             <div class="header-icon"><i class="fas fa-tools"></i></div>
             <div class="header-text">
@@ -404,15 +525,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         </div>
 
-        <!-- System info bar -->
         <div class="sys-bar">
-            <span><i class="fas fa-network-wired"></i> IP: <?php echo htmlspecialchars($client_ip); ?></span>
+            <span><i class="fas fa-network-wired"></i> IP: <?php echo htmlspecialchars($_SERVER['REMOTE_ADDR']); ?></span>
             <span><i class="fas fa-server"></i> Host: <?php echo htmlspecialchars($_SERVER['HTTP_HOST']); ?></span>
             <span><i class="fas fa-clock"></i> <?php echo date('d/m/Y H:i:s'); ?></span>
-            <span style="color:#38a169;"><i class="fas fa-check-circle"></i> Akses localhost terverifikasi</span>
+            <span style="color:#38a169;"><i class="fas fa-check-circle"></i> Akses darurat aktif</span>
         </div>
 
-        <!-- Message -->
         <?php if ($message): ?>
         <div class="msg-area">
             <?php
@@ -426,10 +545,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
         <?php endif; ?>
 
-        <!-- Cards -->
         <div class="content">
 
-            <!-- Card 1: Reset Password -->
             <div class="card">
                 <div class="card-head">
                     <div class="card-icon red"><i class="fas fa-key"></i></div>
@@ -453,7 +570,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </form>
             </div>
 
-            <!-- Card 2: Buat Admin Baru -->
             <div class="card">
                 <div class="card-head">
                     <div class="card-icon green"><i class="fas fa-user-plus"></i></div>
@@ -481,7 +597,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </form>
             </div>
 
-            <!-- Card 3: Lihat User -->
             <div class="card">
                 <div class="card-head">
                     <div class="card-icon purple"><i class="fas fa-users"></i></div>
@@ -503,21 +618,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php endif; ?>
             </div>
 
-        </div><!-- /content -->
+        </div>
 
-        <!-- Footer -->
         <div class="page-footer">
-            <p><i class="fas fa-shield-alt"></i> Hanya dapat diakses dari localhost</p>
+            <p><i class="fas fa-shield-alt"></i> Akses dilindungi kode rahasia</p>
             <p class="footer-warn"><i class="fas fa-trash-alt"></i> Hapus file ini setelah selesai!</p>
             <p><a href="javascript:location.reload()"><i class="fas fa-sync-alt"></i> Reload</a>
                &nbsp;·&nbsp;
                <a href="index.php"><i class="fas fa-sign-in-alt"></i> Ke Halaman Login</a>
+               &nbsp;·&nbsp;
+               <a href="?logout=1" onclick="return confirm('Logout dari emergency panel?')"><i class="fas fa-sign-out-alt"></i> Logout</a>
             </p>
         </div>
     </div>
 
+    <?php
+    // (logout sudah ditangani di paling atas file)
+    ?>
+
     <script>
-        // Auto-hide message setelah 12 detik
         setTimeout(function () {
             document.querySelectorAll('.message').forEach(function (el) {
                 el.style.transition = 'opacity .8s';
@@ -526,7 +645,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             });
         }, 12000);
 
-        // Confirm sebelum aksi
         document.getElementById('form-reset')?.addEventListener('submit', function (e) {
             const u = this.querySelector('[name=username]').value;
             const p = this.querySelector('[name=new_password]').value;
@@ -538,7 +656,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!confirm(`Buat admin baru dengan username "${u}"?`)) e.preventDefault();
         });
 
-        // Loading state pada semua tombol
         document.querySelectorAll('form').forEach(function (form) {
             form.addEventListener('submit', function () {
                 const btn = this.querySelector('.btn');

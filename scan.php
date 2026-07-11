@@ -274,7 +274,7 @@ checkAccess(['admin', 'cashier']);
         }
         #barcode-input {
             width: 100%;
-            padding: 11px 40px 11px 14px;
+            padding: 11px 74px 11px 14px;
             border: 2px solid #667eea;
             border-radius: 8px;
             font-size: 14px;
@@ -301,6 +301,89 @@ checkAccess(['admin', 'cashier']);
         }
         .search-spinner.active { display: block; animation: spin .6s linear infinite; }
         @keyframes spin { to { transform: translateY(-50%) rotate(360deg); } }
+
+        /* ── TOMBOL SCAN KAMERA (HP) ── */
+        .btn-camera-scan {
+            position: absolute;
+            right: 38px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 28px;
+            height: 28px;
+            border: none;
+            background: #667eea;
+            color: white;
+            border-radius: 7px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            transition: background .15s, transform .1s;
+        }
+        .btn-camera-scan:hover  { background: #764ba2; }
+        .btn-camera-scan:active { transform: translateY(-50%) scale(.9); }
+
+        /* ── MODAL SCAN KAMERA ── */
+        #modal-camera-scan .modal-box { max-width: 420px; }
+        .camera-scan-body {
+            position: relative;
+            background: #000;
+        }
+        #camera-scan-video-wrap {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            background: #000;
+            overflow: hidden;
+        }
+        #camera-scan-reader { width: 100%; height: 100%; }
+        #camera-scan-reader video {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover;
+        }
+        .scan-frame-overlay {
+            position: absolute;
+            inset: 22% 10%;
+            border: 3px solid #48bb78;
+            border-radius: 12px;
+            box-shadow: 0 0 0 2000px rgba(0,0,0,.45);
+            pointer-events: none;
+        }
+        .camera-scan-hint {
+            position: absolute;
+            bottom: 10px; left: 0; right: 0;
+            text-align: center;
+            color: white;
+            font-size: 12px;
+            font-weight: 600;
+            text-shadow: 0 1px 3px rgba(0,0,0,.7);
+            pointer-events: none;
+        }
+        .camera-scan-controls {
+            display: flex;
+            gap: 8px;
+            padding: 12px 16px;
+            background: white;
+        }
+        .btn-cam-control {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #e2e8f0;
+            background: #f7fafc;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #4a5568;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: background .15s;
+        }
+        .btn-cam-control:hover { background: #edf2f7; }
 
         /* ── DROPDOWN AUTOCOMPLETE (tampilan tabel) ── */
         .autocomplete-dropdown {
@@ -986,6 +1069,10 @@ checkAccess(['admin', 'cashier']);
                        placeholder="Scan barcode atau ketik nama produk..."
                        autocomplete="off"
                        autofocus>
+                <button type="button" class="btn-camera-scan" id="btn-camera-scan"
+                        onclick="openCameraScanner()" title="Scan pakai kamera HP">
+                    <i class="fas fa-camera"></i>
+                </button>
                 <i class="fas fa-circle-notch search-spinner" id="name-spinner"></i>
                 <div class="autocomplete-dropdown" id="ac-dropdown"></div>
             </div>
@@ -1103,9 +1190,38 @@ checkAccess(['admin', 'cashier']);
     </div>
 </div>
 
+<!-- ══════════════════════════════════════
+     MODAL SCAN KAMERA (HP)
+══════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-camera-scan">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fas fa-camera"></i> Scan via Kamera HP</h3>
+            <button class="modal-close" onclick="closeCameraScanner()">&times;</button>
+        </div>
+        <div class="camera-scan-body">
+            <div id="camera-scan-video-wrap">
+                <div id="camera-scan-reader"></div>
+                <div class="scan-frame-overlay"></div>
+                <div class="camera-scan-hint">Arahkan kamera ke barcode produk</div>
+            </div>
+        </div>
+        <div class="camera-scan-controls">
+            <button type="button" class="btn-cam-control" onclick="switchCameraScanner()">
+                <i class="fas fa-sync-alt"></i> Ganti Kamera
+            </button>
+            <button type="button" class="btn-cam-control" id="btn-torch"
+                    onclick="toggleTorchScanner()" style="display:none;">
+                <i class="fas fa-bolt"></i> Lampu
+            </button>
+        </div>
+    </div>
+</div>
+
 <script>
 window.currentUser = "<?php echo htmlspecialchars($_SESSION['full_name'] ?? $_SESSION['username'] ?? 'Kasir'); ?>";
 </script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="js/scanner.js?v=<?php echo time(); ?>"></script>
 
 <script>

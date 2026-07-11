@@ -56,6 +56,67 @@ checkAccess(['admin', 'cashier']);
         /* ══ SEARCH / FILTER SECTION ══ */
         .search-section { margin-bottom: 14px; }
 
+        /* ── Period Shortcut Chips ── */
+        .period-chips {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        .period-label {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #718096;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            margin-right: 4px;
+            white-space: nowrap;
+        }
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 13px;
+            border-radius: 20px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1.5px solid #e2e8f0;
+            background: #fff;
+            color: #4a5568;
+            transition: all .18s;
+            white-space: nowrap;
+        }
+        .chip:hover  { border-color: #667eea; color: #667eea; background: #eef0fe; }
+        .chip.active { background: #667eea; color: white; border-color: #667eea; box-shadow: 0 2px 8px rgba(102,126,234,.3); }
+
+        /* ── Summary Stat Cards ── */
+        .period-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .pstat {
+            background: white;
+            border-radius: 10px;
+            padding: 12px 16px;
+            box-shadow: 0 1px 4px rgba(0,0,0,.06);
+            border: 1px solid #e2e8f0;
+            border-left: 3px solid #667eea;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .pstat.green  { border-left-color: #38a169; }
+        .pstat.orange { border-left-color: #ed8936; }
+        .pstat.teal   { border-left-color: #319795; }
+        .pstat-label  { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #a0aec0; }
+        .pstat-value  { font-size: 18px; font-weight: 800; color: #1a1d2e; line-height: 1.2; }
+        .pstat-value.sm { font-size: 13px; font-weight: 700; }
+        .pstat-sub    { font-size: 10.5px; color: #718096; }
+
         .filter-bar {
             display: flex;
             gap: 8px;
@@ -86,8 +147,8 @@ checkAccess(['admin', 'cashier']);
         }
         .date-group input[type="date"]:focus {
             outline: none;
-            border-color: #4299e1;
-            box-shadow: 0 0 0 3px rgba(66,153,225,.12);
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102,126,234,.12);
         }
 
         /* Search invoice */
@@ -117,8 +178,8 @@ checkAccess(['admin', 'cashier']);
         }
         .search-invoice-wrap input:focus {
             outline: none;
-            border-color: #4299e1;
-            box-shadow: 0 0 0 3px rgba(66,153,225,.12);
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102,126,234,.12);
         }
 
         /* Grup tombol ekspor (admin saja) */
@@ -161,6 +222,20 @@ checkAccess(['admin', 'cashier']);
         }
         .btn-word:hover { background: #1e3f6e; }
         .btn-word:disabled { opacity: .6; cursor: not-allowed; }
+
+        /* ── RESPONSIVE for new elements ── */
+        @media (max-width: 768px) {
+            .period-chips { gap: 5px; }
+            .chip { font-size: 12px; padding: 5px 11px; }
+            .period-stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+            .pstat { padding: 10px 12px; }
+            .pstat-value { font-size: 16px; }
+            .pstat-value.sm { font-size: 12px; }
+        }
+        @media (max-width: 480px) {
+            .period-stats { grid-template-columns: repeat(2, 1fr); }
+            .period-chips { flex-wrap: wrap; }
+        }
 
         /* ══ MODAL ══ */
         .modal {
@@ -317,14 +392,52 @@ checkAccess(['admin', 'cashier']);
             <?php endif; ?>
         </div>
 
-        <!-- ── Filter bar ── -->
+        <!-- ── Period shortcut chips ── -->
         <div class="search-section">
-            <div class="filter-bar">
 
-                <!-- Tanggal mulai & selesai — auto-load saat berubah -->
-                <div class="date-group">
+            <div class="period-chips"<?php echo ($_SESSION['user_type'] !== 'admin') ? ' style="display:none;"' : ''; ?>>
+                <span class="period-label"><i class="fas fa-calendar-alt"></i> Periode:</span>
+                <button class="chip" onclick="setPeriod('today')"><i class="fas fa-sun"></i> Hari Ini</button>
+                <button class="chip" onclick="setPeriod('yesterday')"><i class="fas fa-history"></i> Kemarin</button>
+                <button class="chip active" onclick="setPeriod('this_week')"><i class="fas fa-calendar-week"></i> Minggu Ini</button>
+                <button class="chip" onclick="setPeriod('last_week')"><i class="fas fa-step-backward"></i> Minggu Lalu</button>
+                <button class="chip" onclick="setPeriod('this_month')"><i class="fas fa-calendar"></i> Bulan Ini</button>
+                <button class="chip" onclick="setPeriod('last_month')"><i class="fas fa-calendar-minus"></i> Bulan Lalu</button>
+                <button class="chip" onclick="setPeriod('this_year')"><i class="fas fa-chart-line"></i> Tahun Ini</button>
+                <button class="chip" id="chip-custom" onclick="setPeriod('custom')"><i class="fas fa-sliders-h"></i> Custom</button>
+            </div>
+
+            <!-- Summary stat cards — diisi JS (khusus admin) -->
+            <?php if ($_SESSION['user_type'] === 'admin'): ?>
+            <div class="period-stats">
+                <div class="pstat">
+                    <div class="pstat-label">Total Transaksi</div>
+                    <div class="pstat-value" id="ps-count">—</div>
+                    <div class="pstat-sub" id="ps-period">memuat...</div>
+                </div>
+                <div class="pstat green">
+                    <div class="pstat-label">Total Pendapatan</div>
+                    <div class="pstat-value sm" id="ps-revenue">—</div>
+                    <div class="pstat-sub" id="ps-avg">rata-rata per transaksi</div>
+                </div>
+                <div class="pstat orange">
+                    <div class="pstat-label">Rata-rata / Hari</div>
+                    <div class="pstat-value sm" id="ps-daily">—</div>
+                    <div class="pstat-sub" id="ps-days">— hari aktif</div>
+                </div>
+                <div class="pstat teal">
+                    <div class="pstat-label">Transaksi Terbesar</div>
+                    <div class="pstat-value sm" id="ps-max">—</div>
+                    <div class="pstat-sub" id="ps-max-date">—</div>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Date range input (tampil saat Custom dipilih) -->
+            <div class="filter-bar">
+                <div class="date-group" id="date-range-group">
                     <label>Dari</label>
-                    <input type="date" id="start-date" value="<?php echo date('Y-m-01'); ?>"
+                    <input type="date" id="start-date" value="<?php echo date('Y-m-d', strtotime('monday this week')); ?>"
                            title="Tanggal mulai">
                     <label>s/d</label>
                     <input type="date" id="end-date"   value="<?php echo date('Y-m-d'); ?>"

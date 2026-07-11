@@ -212,6 +212,127 @@ checkAccess(['admin', 'inventory']);
         /* ══ FIFO LEGEND ══ */
         .fifo-legend { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px; padding:7px 11px; background:#f7fafc; border:1px solid #e2e8f0; border-radius:7px; font-size:11px; }
 
+        /* ══ INFO KATEGORI BUTTON ══ */
+        .btn-info-kategori {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 8px 13px;
+            background: #ebf8ff;
+            color: #2b6cb0;
+            border: 1.5px solid #90cdf4;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: inherit;
+            transition: all .18s;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .btn-info-kategori:hover {
+            background: #bee3f8;
+            border-color: #63b3ed;
+            transform: translateY(-1px);
+        }
+
+        /* ══ MODAL INFO KATEGORI ══ */
+        #modal-info-kategori {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 999999;
+            background: rgba(0,0,0,0.55);
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            box-sizing: border-box;
+        }
+        #modal-info-kategori.is-open { display: flex; }
+
+        .info-modal-box {
+            background: white;
+            width: 100%;
+            max-width: 680px;
+            border-radius: 14px;
+            box-shadow: 0 12px 48px rgba(0,0,0,0.24);
+            overflow: hidden;
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .info-modal-header {
+            background: linear-gradient(135deg, #2b6cb0, #4299e1);
+            padding: 13px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .info-modal-body {
+            padding: 18px 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .info-modal-body::-webkit-scrollbar { width: 6px; }
+        .info-modal-body::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 3px; }
+        .info-modal-body::-webkit-scrollbar-thumb { background: #a0aec0; border-radius: 3px; }
+
+        .info-cat-card {
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+        .info-cat-header {
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid;
+        }
+        .info-cat-body { padding: 12px 14px; }
+        .info-thr-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .info-thr-cell {
+            border-radius: 8px;
+            padding: 9px 11px;
+            text-align: center;
+        }
+        .info-thr-label {
+            font-size: 9px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            margin-bottom: 4px;
+        }
+        .info-thr-val {
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+        .info-thr-sub { font-size: 10px; color: #718096; margin-top: 2px; }
+        .info-note {
+            font-size: 11px;
+            border-left: 3px solid;
+            padding: 6px 10px;
+            border-radius: 0 6px 6px 0;
+        }
+
+        @media (max-width: 768px) {
+            #modal-info-kategori { padding: 0; align-items: flex-end; }
+            .info-modal-box {
+                max-width: 100%;
+                border-radius: 18px 18px 0 0;
+                max-height: 94vh;
+            }
+            .info-modal-header { border-radius: 18px 18px 0 0; }
+            .info-thr-grid { grid-template-columns: 1fr 1fr; }
+        }
+
         /* ══ PAGE HEADER ══ */
         .page-header-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
         .page-title { margin:0; font-size:21px; }
@@ -277,6 +398,12 @@ checkAccess(['admin', 'inventory']);
                 width: 100%;
                 box-sizing: border-box;
                 padding: 10px 11px;
+            }
+            .btn-info-kategori {
+                width: 100%;
+                justify-content: center;
+                padding: 10px;
+                font-size: 13px;
             }
 
             /* Tabel: font & padding kecil, scroll horizontal */
@@ -415,16 +542,13 @@ checkAccess(['admin', 'inventory']);
                 </div>
             </div>
 
-            <!-- FIFO legend -->
+            <!-- Status legend -->
             <div class="fifo-legend">
-                <strong><i class="fas fa-clock" style="color:#667eea;"></i> Expired:</strong>
-                <span class="fifo-badge fb-safe">🧊 &gt;90 hari</span>
-                <span class="fifo-badge fb-good">✅ 31–90 hari</span>
-                <span class="fifo-badge fb-warning">⚠️ 8–30 hari</span>
-                <span class="fifo-badge fb-critical">🚨 1–7 hari — SEGERA JUAL</span>
-                <span class="fifo-badge fb-expired">💀 Expired</span>
-                <span class="fifo-badge fb-none">— Belum diset</span>
-                <span style="color:#718096;margin-left:6px;font-size:10px;"></span>
+                <span style="font-weight:700;color:#4a5568;font-size:11px;">Status Batch:</span>
+                <span style="background:#c6f6d5;color:#276749;border:1px solid #9ae6b4;padding:3px 10px;border-radius:10px;font-weight:700;font-size:11px;">🟢 Aman</span>
+                <span style="background:#fefcbf;color:#744210;border:1px solid #f6e05e;padding:3px 10px;border-radius:10px;font-weight:700;font-size:11px;">🟡 Peringatan</span>
+                <span style="background:#fed7d7;color:#9b2c2c;border:1px solid #fc8181;padding:3px 10px;border-radius:10px;font-weight:700;font-size:11px;">🔴 Kritis</span>
+                <span style="background:#1a202c;color:#fc8181;border:1px solid #e53e3e;padding:3px 10px;border-radius:10px;font-weight:700;font-size:11px;">⚫ Expired</span>
             </div>
 
             <!-- Search + filter -->
@@ -438,8 +562,12 @@ checkAccess(['admin', 'inventory']);
                     <option value="low">Stok Rendah</option>
                     <option value="out">Stok Habis</option>
                     <option value="normal">Stok Normal</option>
-                    <option value="expiring">Akan Expired</option>
+                    <option value="expiring">⚠️ Akan Expired</option>
+                    <option value="expired">⚫ Sudah Expired</option>
                 </select>
+                <button type="button" class="btn-info-kategori" id="btn-info-kategori">
+                    <i class="fas fa-info-circle"></i> Info Alert
+                </button>
             </div>
         </div>
 
@@ -452,17 +580,18 @@ checkAccess(['admin', 'inventory']);
                         <th>Barcode</th>
                         <th>Nama Produk</th>
                         <th>Kategori</th>
+                        <th>Tipe Produk</th>
                         <th>Stok</th>
                         <th>Min Stok</th>
                         <th>Status Stok</th>
                         <th>Harga Beli</th>
                         <th>Nilai Stok</th>
-                        <th><i class="fas fa-clock"></i>Batch Expired Terdekat</th>
+                        <th>Status Batch</th>
                         <th class="col-action">Aksi</th>
                     </tr>
                 </thead>
                 <tbody id="stock-tbody">
-                    <tr><td colspan="10" style="text-align:center;padding:40px;color:#718096;">
+                    <tr><td colspan="12" style="text-align:center;padding:40px;color:#718096;">
                         <i class="fas fa-spinner fa-spin"></i> Memuat data stok...
                     </td></tr>
                 </tbody>
@@ -508,7 +637,7 @@ checkAccess(['admin', 'inventory']);
                             <option value="">-- Pilih Tipe --</option>
                             <option value="in">Stok Masuk (tambah batch baru)</option>
                             <option value="out">Stok Keluar</option>
-                            <option value="adjustment">🔄 Koreksi / Opname</option>
+                            <option value="adjustment">Koreksi / Opname</option>
                         </select>
                     </div>
                     <div class="form-group" style="flex:1;">
@@ -630,10 +759,172 @@ checkAccess(['admin', 'inventory']);
 </div>
 
 
+
+<!-- ══════════════════════════════════════════
+     MODAL INFO JANGKA WAKTU ALERT KATEGORI
+══════════════════════════════════════════ -->
+<div id="modal-info-kategori">
+    <div class="info-modal-box">
+
+        <div class="info-modal-header">
+            <div style="color:white;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px;">
+                <i class="fas fa-clock"></i> Jangka Waktu Alert Berdasarkan Kategori
+            </div>
+            <button id="btn-close-info-modal" style="background:none;border:none;color:rgba(255,255,255,.85);font-size:26px;line-height:1;cursor:pointer;padding:0 4px;">&times;</button>
+        </div>
+
+        <div class="info-modal-body">
+
+            <p style="font-size:12.5px;color:#4a5568;margin:0 0 14px;line-height:1.6;">
+                Sistem menentukan status alert berdasarkan <strong>persentase sisa masa simpan</strong>.
+                Setiap kategori produk memiliki ambang batas yang berbeda sesuai sifatnya.
+            </p>
+
+            <!-- Legend status -->
+            <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px;padding:9px 13px;
+                        background:#f7fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:11px;align-items:center;">
+                <span style="font-weight:700;color:#4a5568;margin-right:2px;">Status:</span>
+                <span style="background:#c6f6d5;color:#276749;border:1px solid #9ae6b4;
+                             padding:3px 10px;border-radius:10px;font-weight:700;">🟢 Aman</span>
+                <span style="background:#fefcbf;color:#744210;border:1px solid #f6e05e;
+                             padding:3px 10px;border-radius:10px;font-weight:700;">🟡 Peringatan</span>
+                <span style="background:#fed7d7;color:#9b2c2c;border:1px solid #fc8181;
+                             padding:3px 10px;border-radius:10px;font-weight:700;">🔴 Kritis</span>
+                <span style="background:#2d3748;color:#fc8181;border:1px solid #4a5568;
+                             padding:3px 10px;border-radius:10px;font-weight:700;">⚫ Expired</span>
+            </div>
+
+            <!-- ── FRESH STOCK ── -->
+            <div class="info-cat-card" style="border:1.5px solid #fc8181;">
+                <div class="info-cat-header" style="background:linear-gradient(135deg,#fff5f5,#fed7d7);border-color:#fc8181;">
+                    <span style="background:#e53e3e;color:white;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;">FRESH STOCK</span>
+                    <span style="font-size:11px;color:#9b2c2c;">Barang sensitif — buang saat tidak layak</span>
+                </div>
+                <div class="info-cat-body">
+                    <div class="info-thr-grid">
+                        <div class="info-thr-cell" style="background:#f7fafc;border:1px solid #e2e8f0;">
+                            <div class="info-thr-label" style="color:#a0aec0;">Default Simpan</div>
+                            <div class="info-thr-val" style="color:#2d3748;">14 hari</div>
+                            <div class="info-thr-sub">shelf life default</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#f0fff4;border:1px solid #9ae6b4;">
+                            <div class="info-thr-label" style="color:#276749;">🟢 Aman</div>
+                            <div class="info-thr-val" style="color:#276749;">&gt; 50%</div>
+                            <div class="info-thr-sub">sisa masa simpan</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#fffbeb;border:1px solid #f6e05e;">
+                            <div class="info-thr-label" style="color:#975a16;">🟡 Peringatan</div>
+                            <div class="info-thr-val" style="color:#975a16;">≤ 50%</div>
+                            <div class="info-thr-sub">min. 3 hari tersisa</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#fff5f5;border:1px solid #fc8181;">
+                            <div class="info-thr-label" style="color:#c53030;">🔴 Kritis</div>
+                            <div class="info-thr-val" style="color:#c53030;">≤ 25%</div>
+                            <div class="info-thr-sub">min. 1 hari tersisa</div>
+                        </div>
+                    </div>
+                    <div class="info-note" style="background:#fff5f5;border-color:#e53e3e;color:#9b2c2c;">
+                        <i class="fas fa-lightbulb"></i>
+                        <strong>Contoh (14 hari):</strong> Peringatan mulai hari ke-7, Kritis di hari ke-3 &nbsp;|&nbsp;
+                        <strong>Tindakan:</strong> Prioritas jual atau buang segera
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── ACTIVE STOCK ── -->
+            <div class="info-cat-card" style="border:1.5px solid #f6ad55;">
+                <div class="info-cat-header" style="background:linear-gradient(135deg,#fffbeb,#feebc8);border-color:#f6ad55;">
+                    <span style="background:#ed8936;color:white;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;">ACTIVE STOCK</span>
+                    <span style="font-size:11px;color:#975a16;">Kemasan pabrik — retur ke supplier saat expired</span>
+                </div>
+                <div class="info-cat-body">
+                    <div class="info-thr-grid">
+                        <div class="info-thr-cell" style="background:#f7fafc;border:1px solid #e2e8f0;">
+                            <div class="info-thr-label" style="color:#a0aec0;">Default Simpan</div>
+                            <div class="info-thr-val" style="color:#2d3748;">365 hari</div>
+                            <div class="info-thr-sub">shelf life default</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#f0fff4;border:1px solid #9ae6b4;">
+                            <div class="info-thr-label" style="color:#276749;">🟢 Aman</div>
+                            <div class="info-thr-val" style="color:#276749;">&gt; 20%</div>
+                            <div class="info-thr-sub">sisa masa simpan</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#fffbeb;border:1px solid #f6e05e;">
+                            <div class="info-thr-label" style="color:#975a16;">🟡 Peringatan</div>
+                            <div class="info-thr-val" style="color:#975a16;">≤ 20%</div>
+                            <div class="info-thr-sub">min. 30 hari tersisa</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#fff5f5;border:1px solid #fc8181;">
+                            <div class="info-thr-label" style="color:#c53030;">🔴 Kritis</div>
+                            <div class="info-thr-val" style="color:#c53030;">≤ 10%</div>
+                            <div class="info-thr-sub">min. 14 hari tersisa</div>
+                        </div>
+                    </div>
+                    <div class="info-note" style="background:#fffbeb;border-color:#ed8936;color:#975a16;">
+                        <i class="fas fa-lightbulb"></i>
+                        <strong>Contoh (365 hari):</strong> Peringatan mulai hari ke-73, Kritis di hari ke-36 &nbsp;|&nbsp;
+                        <strong>Tindakan:</strong> Siapkan proses retur ke supplier
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── LONGLIFE STOCK ── -->
+            <div class="info-cat-card" style="border:1.5px solid #9ae6b4;margin-bottom:0;">
+                <div class="info-cat-header" style="background:linear-gradient(135deg,#f0fff4,#c6f6d5);border-color:#9ae6b4;">
+                    <span style="background:#276749;color:white;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;">LONGLIFE STOCK</span>
+                    <span style="font-size:11px;color:#276749;">Barang tahan lama — cek kondisi fisik saat expired</span>
+                </div>
+                <div class="info-cat-body">
+                    <div class="info-thr-grid">
+                        <div class="info-thr-cell" style="background:#f7fafc;border:1px solid #e2e8f0;">
+                            <div class="info-thr-label" style="color:#a0aec0;">Default Simpan</div>
+                            <div class="info-thr-val" style="color:#2d3748;">730 hari</div>
+                            <div class="info-thr-sub">shelf life default</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#f0fff4;border:1px solid #9ae6b4;">
+                            <div class="info-thr-label" style="color:#276749;">🟢 Aman</div>
+                            <div class="info-thr-val" style="color:#276749;">&gt; 15%</div>
+                            <div class="info-thr-sub">sisa masa simpan</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#fffbeb;border:1px solid #f6e05e;">
+                            <div class="info-thr-label" style="color:#975a16;">🟡 Peringatan</div>
+                            <div class="info-thr-val" style="color:#975a16;">≤ 15%</div>
+                            <div class="info-thr-sub">min. 14 hari tersisa</div>
+                        </div>
+                        <div class="info-thr-cell" style="background:#fff5f5;border:1px solid #fc8181;">
+                            <div class="info-thr-label" style="color:#c53030;">🔴 Kritis</div>
+                            <div class="info-thr-val" style="color:#c53030;">≤ 5%</div>
+                            <div class="info-thr-sub">min. 7 hari tersisa</div>
+                        </div>
+                    </div>
+                    <div class="info-note" style="background:#f0fff4;border-color:#48bb78;color:#276749;">
+                        <i class="fas fa-lightbulb"></i>
+                        <strong>Contoh (730 hari):</strong> Peringatan mulai hari ke-109, Kritis di hari ke-36 &nbsp;|&nbsp;
+                        <strong>Tindakan:</strong> Periksa kondisi fisik, pertimbangkan diskon
+                    </div>
+                </div>
+            </div>
+
+        </div><!-- /info-modal-body -->
+    </div><!-- /info-modal-box -->
+</div><!-- /#modal-info-kategori -->
+
+
 <script src="js/stock.js?v=3.1.<?php echo time(); ?>"></script>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
+    /* ── Tombol Info Kategori ── */
+    document.getElementById('btn-info-kategori').addEventListener('click', function () {
+        document.getElementById('modal-info-kategori').classList.add('is-open');
+    });
+    document.getElementById('btn-close-info-modal').addEventListener('click', function () {
+        document.getElementById('modal-info-kategori').classList.remove('is-open');
+    });
+    document.getElementById('modal-info-kategori').addEventListener('click', function (e) {
+        if (e.target === this) this.classList.remove('is-open');
+    });
 
     /* ── Tombol utama ── */
     document.getElementById('btn-penyesuaian').addEventListener('click', function () {

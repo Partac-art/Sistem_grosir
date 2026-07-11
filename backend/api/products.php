@@ -53,6 +53,12 @@ if ($photoChk && $photoChk->num_rows > 0) {
     $hasPhoto = ($conn->errno === 0);
 }
 
+// Cek kolom product_type — auto-create jika belum ada
+$ptChk = $conn->query("SHOW COLUMNS FROM `products` LIKE 'product_type'");
+if (!$ptChk || $ptChk->num_rows === 0) {
+    $conn->query("ALTER TABLE `products` ADD COLUMN `product_type` VARCHAR(100) NULL DEFAULT NULL AFTER `category`");
+}
+
 try {
     switch ($method) {
 
@@ -144,6 +150,19 @@ try {
             $buy_price  = floatval($data['purchase_price'] ?? 0);
             $sell_price = floatval($data['selling_price']  ?? 0);
 
+            // ── Resolve foto: base64 dari upload ATAU URL lama ──
+            // JS mengirim photo_base64 (data:image/...) saat foto baru dipilih
+            // Kalau tidak ada base64, fallback ke photo_url (string biasa / URL)
+            if ($hasPhoto) {
+                if (!empty($data['photo_base64']) && strpos($data['photo_base64'], 'data:image') === 0) {
+                    // Simpan base64 langsung ke kolom photo_url (kolom MEDIUMTEXT)
+                    $data['photo_url'] = $data['photo_base64'];
+                } elseif (!isset($data['photo_url'])) {
+                    $data['photo_url'] = null;
+                }
+                // Jika photo_url sudah ada (string kosong atau URL), biarkan apa adanya
+            }
+
             if ($hasFifo) {
                 // ── INSERT dengan kolom FIFO ──
                 $entry_date      = !empty($data['entry_date'])      ? $data['entry_date']      : null;
@@ -158,59 +177,62 @@ try {
 
                 $photo_url = $hasPhoto ? (!empty($data['photo_url']) ? $data['photo_url'] : null) : null;
 
+                $product_type = !empty($data['product_type']) ? trim($data['product_type']) : null;
+
                 if ($hasPhoto) {
                     $stmt = $conn->prepare("
                         INSERT INTO `products`
-                            (`barcode`,`name`,`category`,`unit`,`purchase_price`,`selling_price`,
+                            (`barcode`,`name`,`category`,`product_type`,`unit`,`purchase_price`,`selling_price`,
                              `stock`,`min_stock`,`photo_url`,`entry_date`,`shelf_life_days`,`expired_date`,`created_by`)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                     ");
                     if (!$stmt) throw new Exception("Prepare: " . $conn->error);
-                    $stmt->bind_param("ssssddiississ",
-                        $data['barcode'], $data['name'], $category, $unit,
+                    $stmt->bind_param("sssssddiississ",
+                        $data['barcode'], $data['name'], $category, $product_type, $unit,
                         $buy_price, $sell_price, $stock, $min_stock,
                         $photo_url, $entry_date, $shelf_life_days, $expired_date, $created_by
                     );
                 } else {
                     $stmt = $conn->prepare("
                         INSERT INTO `products`
-                            (`barcode`,`name`,`category`,`unit`,`purchase_price`,`selling_price`,
+                            (`barcode`,`name`,`category`,`product_type`,`unit`,`purchase_price`,`selling_price`,
                              `stock`,`min_stock`,`entry_date`,`shelf_life_days`,`expired_date`,`created_by`)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
                     ");
                     if (!$stmt) throw new Exception("Prepare: " . $conn->error);
-                    $stmt->bind_param("ssssddiisiss",
-                        $data['barcode'], $data['name'], $category, $unit,
+                    $stmt->bind_param("sssssddisiss",
+                        $data['barcode'], $data['name'], $category, $product_type, $unit,
                         $buy_price, $sell_price, $stock, $min_stock,
                         $entry_date, $shelf_life_days, $expired_date, $created_by
                     );
                 }
             } else {
                 // ── INSERT tanpa kolom FIFO (belum migrasi) ──
+                $product_type = !empty($data['product_type']) ? trim($data['product_type']) : null;
                 $photo_url = $hasPhoto ? (!empty($data['photo_url']) ? $data['photo_url'] : null) : null;
 
                 if ($hasPhoto) {
                     $stmt = $conn->prepare("
                         INSERT INTO `products`
-                            (`barcode`,`name`,`category`,`unit`,`purchase_price`,`selling_price`,
+                            (`barcode`,`name`,`category`,`product_type`,`unit`,`purchase_price`,`selling_price`,
                              `stock`,`min_stock`,`photo_url`,`created_by`)
-                        VALUES (?,?,?,?,?,?,?,?,?,?)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
                     ");
                     if (!$stmt) throw new Exception("Prepare: " . $conn->error);
-                    $stmt->bind_param("ssssddiiss",
-                        $data['barcode'], $data['name'], $category, $unit,
+                    $stmt->bind_param("sssssddiiss",
+                        $data['barcode'], $data['name'], $category, $product_type, $unit,
                         $buy_price, $sell_price, $stock, $min_stock, $photo_url, $created_by
                     );
                 } else {
                     $stmt = $conn->prepare("
                         INSERT INTO `products`
-                            (`barcode`,`name`,`category`,`unit`,`purchase_price`,`selling_price`,
+                            (`barcode`,`name`,`category`,`product_type`,`unit`,`purchase_price`,`selling_price`,
                              `stock`,`min_stock`,`created_by`)
-                        VALUES (?,?,?,?,?,?,?,?,?)
+                        VALUES (?,?,?,?,?,?,?,?,?,?)
                     ");
                     if (!$stmt) throw new Exception("Prepare: " . $conn->error);
-                    $stmt->bind_param("ssssddiss",
-                        $data['barcode'], $data['name'], $category, $unit,
+                    $stmt->bind_param("sssssddiss",
+                        $data['barcode'], $data['name'], $category, $product_type, $unit,
                         $buy_price, $sell_price, $stock, $min_stock, $created_by
                     );
                 }
@@ -347,6 +369,27 @@ try {
             $stock      = (int)($data['stock']    ?? 0);
             $min_stock  = (int)($data['min_stock'] ?? 10);
 
+            // ── Resolve foto: base64 baru ATAU pertahankan URL lama ──
+            if ($hasPhoto) {
+                if (!empty($data['photo_base64']) && strpos($data['photo_base64'], 'data:image') === 0) {
+                    $data['photo_url'] = $data['photo_base64'];
+                } elseif (!isset($data['photo_url'])) {
+                    // Ambil photo_url yang tersimpan saat ini agar tidak di-null-kan
+                    $curPhotoStmt = $conn->prepare("SELECT `photo_url` FROM `products` WHERE `id` = ?");
+                    $curPhotoStmt->bind_param("i", $data['id']);
+                    $curPhotoStmt->execute();
+                    $curPhotoRow = $curPhotoStmt->get_result()->fetch_assoc();
+                    $data['photo_url'] = $curPhotoRow['photo_url'] ?? null;
+                    $curPhotoStmt->close();
+                }
+                // Jika photo_url === '' (user klik Hapus Foto), simpan null
+                if (isset($data['photo_url']) && $data['photo_url'] === '') {
+                    $data['photo_url'] = null;
+                }
+            }
+
+            $product_type_upd = !empty($data['product_type']) ? trim($data['product_type']) : null;
+
             if ($hasFifo) {
                 // ── UPDATE dengan kolom FIFO ──
                 $entry_date      = !empty($data['entry_date'])      ? $data['entry_date']      : null;
@@ -367,6 +410,7 @@ try {
                             `barcode`         = ?,
                             `name`            = ?,
                             `category`        = ?,
+                            `product_type`    = ?,
                             `unit`            = ?,
                             `purchase_price`  = ?,
                             `selling_price`   = ?,
@@ -379,8 +423,8 @@ try {
                         WHERE `id` = ?
                     ");
                     if (!$stmt) throw new Exception("Prepare: " . $conn->error);
-                    $stmt->bind_param("ssssddiissisi",
-                        $data['barcode'], $data['name'], $data['category'], $data['unit'],
+                    $stmt->bind_param("sssssddiissisi",
+                        $data['barcode'], $data['name'], $data['category'], $product_type_upd, $data['unit'],
                         $buy_price, $sell_price, $stock, $min_stock,
                         $photo_url, $entry_date, $shelf_life_days, $expired_date,
                         $data['id']
@@ -391,6 +435,7 @@ try {
                             `barcode`         = ?,
                             `name`            = ?,
                             `category`        = ?,
+                            `product_type`    = ?,
                             `unit`            = ?,
                             `purchase_price`  = ?,
                             `selling_price`   = ?,
@@ -402,8 +447,8 @@ try {
                         WHERE `id` = ?
                     ");
                     if (!$stmt) throw new Exception("Prepare: " . $conn->error);
-                    $stmt->bind_param("ssssddiisisi",
-                        $data['barcode'], $data['name'], $data['category'], $data['unit'],
+                    $stmt->bind_param("sssssddisisi",
+                        $data['barcode'], $data['name'], $data['category'], $product_type_upd, $data['unit'],
                         $buy_price, $sell_price, $stock, $min_stock,
                         $entry_date, $shelf_life_days, $expired_date,
                         $data['id']
@@ -419,6 +464,7 @@ try {
                             `barcode`        = ?,
                             `name`           = ?,
                             `category`       = ?,
+                            `product_type`   = ?,
                             `unit`           = ?,
                             `purchase_price` = ?,
                             `selling_price`  = ?,
@@ -428,8 +474,8 @@ try {
                         WHERE `id` = ?
                     ");
                     if (!$stmt) throw new Exception("Prepare: " . $conn->error);
-                    $stmt->bind_param("ssssddissi",
-                        $data['barcode'], $data['name'], $data['category'], $data['unit'],
+                    $stmt->bind_param("sssssddissi",
+                        $data['barcode'], $data['name'], $data['category'], $product_type_upd, $data['unit'],
                         $buy_price, $sell_price, $stock, $min_stock, $photo_url,
                         $data['id']
                     );
@@ -439,6 +485,7 @@ try {
                             `barcode`        = ?,
                             `name`           = ?,
                             `category`       = ?,
+                            `product_type`   = ?,
                             `unit`           = ?,
                             `purchase_price` = ?,
                             `selling_price`  = ?,
@@ -447,8 +494,8 @@ try {
                         WHERE `id` = ?
                     ");
                     if (!$stmt) throw new Exception("Prepare: " . $conn->error);
-                    $stmt->bind_param("ssssddiii",
-                        $data['barcode'], $data['name'], $data['category'], $data['unit'],
+                    $stmt->bind_param("sssssddiii",
+                        $data['barcode'], $data['name'], $data['category'], $product_type_upd, $data['unit'],
                         $buy_price, $sell_price, $stock, $min_stock,
                         $data['id']
                     );

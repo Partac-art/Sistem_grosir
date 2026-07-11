@@ -18,6 +18,7 @@ let currentSaleDetail = null;
 let STRUK_WIDTH       = 80;
 let _searchTimer      = null;
 let _dateTimer        = null;
+let _activePeriod     = 'this_week';
 
 // Store config dibaca dari window.STORE_CONFIG (di-set di sales.php)
 const STORE = () => window.STORE_CONFIG || {
@@ -31,40 +32,155 @@ const STORE = () => window.STORE_CONFIG || {
 };
 
 // ═══════════════════════════════════════════════════════
-//  INIT
+//  PERIOD SHORTCUTS
 // ═══════════════════════════════════════════════════════
-document.addEventListener('DOMContentLoaded', function () {
-    initDates();
-    setupListeners();
-    setupModalClose();
-    loadSales();
-});
-
 function toLocalDate(d) {
     return d.getFullYear() + '-' +
            String(d.getMonth() + 1).padStart(2, '0') + '-' +
            String(d.getDate()).padStart(2, '0');
 }
 
-function initDates() {
+function setPeriod(period) {
+    _activePeriod = period;
+
+    // Update chip active state
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    const chipMap = {
+        today: 0, yesterday: 1, this_week: 2, last_week: 3,
+        this_month: 4, last_month: 5, this_year: 6, custom: 7
+    };
+    const chips = document.querySelectorAll('.chip');
+    if (chips[chipMap[period]]) chips[chipMap[period]].classList.add('active');
+
+    // Show/hide date inputs
+    const dateGroup = document.getElementById('date-range-group');
+    if (period === 'custom') {
+        if (dateGroup) dateGroup.style.display = 'flex';
+        return; // Don't auto-load — user sets dates manually
+    }
+    if (dateGroup) dateGroup.style.display = period === 'custom' ? 'flex' : 'none';
+
     const now   = new Date();
-    const start = document.getElementById('start-date');
-    const end   = document.getElementById('end-date');
-    if (start && !start.value)
-        start.value = toLocalDate(new Date(now.getFullYear(), now.getMonth(), 1));
-    if (end && !end.value)
-        end.value = toLocalDate(now);
+    const y     = now.getFullYear();
+    const m     = now.getMonth();
+    let start, end;
+
+    const dow = now.getDay(); // 0=Sun
+    const mondayOffset = dow === 0 ? -6 : 1 - dow;
+
+    switch (period) {
+        case 'today':
+            start = end = toLocalDate(now);
+            break;
+        case 'yesterday': {
+            const yest = new Date(now); yest.setDate(now.getDate() - 1);
+            start = end = toLocalDate(yest);
+            break;
+        }
+        case 'this_week': {
+            const mon = new Date(now); mon.setDate(now.getDate() + mondayOffset);
+            const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+            start = toLocalDate(mon); end = toLocalDate(sun);
+            break;
+        }
+        case 'last_week': {
+            const lmon = new Date(now); lmon.setDate(now.getDate() + mondayOffset - 7);
+            const lsun = new Date(lmon); lsun.setDate(lmon.getDate() + 6);
+            start = toLocalDate(lmon); end = toLocalDate(lsun);
+            break;
+        }
+        case 'this_month':
+            start = toLocalDate(new Date(y, m, 1));
+            end   = toLocalDate(new Date(y, m + 1, 0));
+            break;
+        case 'last_month':
+            start = toLocalDate(new Date(y, m - 1, 1));
+            end   = toLocalDate(new Date(y, m, 0));
+            break;
+        case 'this_year':
+            start = `${y}-01-01`;
+            end   = `${y}-12-31`;
+            break;
+        default:
+            start = toLocalDate(new Date(y, m, 1));
+            end   = toLocalDate(now);
+    }
+
+    const s = document.getElementById('start-date');
+    const e = document.getElementById('end-date');
+    if (s) s.value = start;
+    if (e) e.value = end;
+
+    loadSales();
 }
+
+function updatePeriodStats(sales) {
+    const count = sales.length;
+    const total = sales.reduce((sum, s) => sum + parseFloat(s.total_amount || 0), 0);
+    const avg   = count > 0 ? total / count : 0;
+    const max   = count > 0 ? sales.reduce((best, s) => parseFloat(s.total_amount) > parseFloat(best.total_amount) ? s : best, sales[0]) : null;
+
+    // Active days
+    const days = new Set(sales.map(s => (s.sale_date || '').split('T')[0])).size;
+    const dailyAvg = days > 0 ? total / days : 0;
+
+    // Period label
+    const start = document.getElementById('start-date')?.value || '';
+    const end   = document.getElementById('end-date')?.value   || '';
+    const periodLabel = start === end
+        ? fmtDateShort(start)
+        : fmtDateShort(start) + ' – ' + fmtDateShort(end);
+
+    setText('ps-count',   count);
+    setText('ps-period',  periodLabel);
+    setText('ps-revenue', fmtRp(total));
+    setText('ps-avg',     'rata-rata ' + fmtRp(avg) + ' / trx');
+    setText('ps-daily',   fmtRp(dailyAvg));
+    setText('ps-days',    days + ' hari aktif');
+    setText('ps-max',     max ? fmtRp(max.total_amount) : '—');
+    setText('ps-max-date', max ? fmtDateShort(max.sale_date) + ' · ' + esc(max.invoice_number || '') : '—');
+}
+
+function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+}
+
+function fmtDateShort(str) {
+    try {
+        const [dp] = String(str).split('T');
+        const [y, m, d] = dp.split('-');
+        return new Date(parseInt(y), parseInt(m) - 1, parseInt(d))
+            .toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' });
+    } catch { return str; }
+}
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', function () {
+    // Hide date inputs by default (shown only for Custom)
+    const dg = document.getElementById('date-range-group');
+    if (dg) dg.style.display = 'none';
+
+    setupListeners();
+    setupModalClose();
+    setPeriod('this_week'); // Default: minggu ini
+});
 
 // ═══════════════════════════════════════════════════════
 //  AUTO LISTENERS
 // ═══════════════════════════════════════════════════════
 function setupListeners() {
-    // Tanggal berubah → fetch ulang dari server (debounce 400ms)
+    // Tanggal berubah → fetch ulang (debounce 400ms) — hanya saat mode Custom
     ['start-date', 'end-date'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
         el.addEventListener('change', () => {
+            _activePeriod = 'custom';
+            document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+            const customChip = document.getElementById('chip-custom');
+            if (customChip) customChip.classList.add('active');
             clearTimeout(_dateTimer);
             _dateTimer = setTimeout(loadSales, 400);
         });
@@ -131,6 +247,7 @@ function applySearch() {
     const list = q
         ? currentSales.filter(s => (s.invoice_number || '').toLowerCase().includes(q))
         : currentSales;
+    updatePeriodStats(list);
     renderTable(list);
 }
 

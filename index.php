@@ -575,6 +575,30 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['login'])) {
             .form-header h2 { font-size: 20px; }
         }
 
+        @media (max-width: 360px) {
+            .left-content h1 { font-size: 19px; }
+            .left-content p  { font-size: 12px; }
+            .brand-icon { width: 56px; height: 56px; font-size: 24px; }
+            .form-header h2 { font-size: 18px; }
+            .form-header .greeting { font-size: 11px; }
+            .input-wrap input { padding: 11px 12px 11px 38px; }
+            .btn-login { padding: 12px; font-size: 14px; }
+            .modal-header { padding: 16px 18px; flex-wrap: wrap; }
+            .modal-header-text h2 { font-size: 15px; }
+            .modal-sys { padding: 8px 18px; gap: 10px; font-size: 10px; }
+            .modal-cards { padding: 16px 16px; gap: 14px; }
+            .modal-card { padding: 16px; }
+            .modal-footer { padding: 12px 18px; flex-direction: column; align-items: flex-start; }
+        }
+
+        /* Guard tambahan: cegah elemen melebar keluar layar di semua ukuran mobile */
+        @media (max-width: 768px) {
+            html, body { overflow-x: hidden; max-width: 100%; }
+            .left-panel, .right-panel, .login-form-wrap, .form-header,
+            #reset-modal, .modal-cards, .modal-card { min-width: 0; max-width: 100%; }
+            img, svg { max-width: 100%; }
+        }
+
         /* Safe area iPhone notch / home indicator */
         @supports (padding-bottom: env(safe-area-inset-bottom)) {
             @media (max-width: 768px) {
@@ -711,122 +735,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['login'])) {
         });
     </script>
 
-<!-- ═══════════════════════════════════════
-     RESET MODAL OVERLAY
-     Muncul setelah klik logo 5× cepat
-═══════════════════════════════════════ -->
-<div id="reset-overlay" onclick="if(event.target===this)closeResetModal()">
-    <div id="reset-modal">
-
-        <!-- Header -->
-        <div class="modal-header">
-            <div class="modal-header-icon"><i class="fas fa-tools"></i></div>
-            <div class="modal-header-text">
-                <h2>Emergency Admin Reset Panel</h2>
-                <p>Pemulihan akses admin &mdash; Grosir Sembako</p>
-            </div>
-            <button class="modal-close" onclick="closeResetModal()"><i class="fas fa-times"></i></button>
-        </div>
-
-        <!-- Warn banner -->
-        <div class="modal-warn">
-            <i class="fas fa-radiation-alt"></i>
-            <span><strong>FILE DARURAT</strong> &mdash; Hanya gunakan jika benar-benar perlu. Hapus akses ini setelah selesai.</span>
-        </div>
-
-        <!-- System info -->
-        <div class="modal-sys" id="modal-sys-bar">
-            <span><i class="fas fa-clock"></i> <span id="modal-time"></span></span>
-            <span style="color:#38a169;"><i class="fas fa-check-circle"></i> Panel aktif</span>
-        </div>
-
-        <!-- Message area (diisi via JS setelah fetch) -->
-        <div class="modal-msg" id="modal-msg-area"></div>
-
-        <!-- Cards -->
-        <div class="modal-cards">
-
-            <!-- Kartu 1: Reset Password -->
-            <div class="modal-card">
-                <div class="modal-card-head">
-                    <div class="modal-card-icon red"><i class="fas fa-key"></i></div>
-                    <h3>Reset Password Admin</h3>
-                </div>
-                <p>Reset password untuk admin yang sudah terdaftar</p>
-                <div class="mdivider"></div>
-                <div class="mfgroup">
-                    <label>Username Admin</label>
-                    <input type="text" id="r-username" placeholder="cth: admin">
-                </div>
-                <div class="mfgroup">
-                    <label>Password Baru</label>
-                    <input type="text" id="r-newpass" placeholder="Minimal 6 karakter">
-                </div>
-                <button class="mbtn red" onclick="doReset()">
-                    <i class="fas fa-redo"></i> Reset Password
-                </button>
-            </div>
-
-            <!-- Kartu 2: Buat Admin Baru -->
-            <div class="modal-card">
-                <div class="modal-card-head">
-                    <div class="modal-card-icon green"><i class="fas fa-user-plus"></i></div>
-                    <h3>Buat Admin Baru</h3>
-                </div>
-                <p>Buat akun admin baru jika tidak ada admin aktif</p>
-                <div class="mdivider"></div>
-                <div class="mfgroup">
-                    <label>Username Baru</label>
-                    <input type="text" id="c-username" placeholder="cth: admin2">
-                </div>
-                <div class="mfgroup">
-                    <label>Password</label>
-                    <input type="text" id="c-pass" placeholder="Password untuk admin baru">
-                </div>
-                <div class="mfgroup">
-                    <label>Nama Lengkap <span style="font-weight:400;text-transform:none;color:#a0aec0;">(opsional)</span></label>
-                    <input type="text" id="c-fullname" placeholder="Nama lengkap" value="Administrator">
-                </div>
-                <button class="mbtn green" onclick="doCreate()">
-                    <i class="fas fa-plus"></i> Buat Admin Baru
-                </button>
-            </div>
-
-            <!-- Kartu 3: Lihat Semua User -->
-            <div class="modal-card">
-                <div class="modal-card-head">
-                    <div class="modal-card-icon purple"><i class="fas fa-users"></i></div>
-                    <h3>Lihat Semua User</h3>
-                </div>
-                <p>Cek semua user yang terdaftar di sistem</p>
-                <div class="mdivider"></div>
-                <button class="mbtn purple" onclick="doListUsers()">
-                    <i class="fas fa-list"></i> Tampilkan Semua User
-                </button>
-                <div id="user-table-wrap" style="margin-top:14px;overflow-x:auto;border-radius:8px;border:1px solid #e2e8f0;display:none;"></div>
-            </div>
-
-        </div><!-- /modal-cards -->
-
-        <!-- Footer -->
-        <div class="modal-footer">
-            <p><i class="fas fa-shield-alt"></i> Panel darurat &mdash; gunakan dengan hati-hati</p>
-            <p class="warn"><i class="fas fa-trash-alt"></i> Nonaktifkan setelah selesai!</p>
-        </div>
-
-    </div><!-- /reset-modal -->
-</div><!-- /reset-overlay -->
-
 <script>
 /* ══════════════════════════════════════════════════════
-   LOGO CLICK 5× → BUKA RESET MODAL
+   LOGO CLICK 5x CEPAT → BUKA reset.php LANGSUNG
+   (redirect ke halaman aslinya, bukan modal tiruan)
 ══════════════════════════════════════════════════════ */
 (function () {
-    const logo      = document.getElementById('brand-logo');
-    const overlay   = document.getElementById('reset-overlay');
-    const modalTime = document.getElementById('modal-time');
+    const logo = document.getElementById('brand-logo');
     const NEEDED     = 5;
-    const TIMEOUT_MS = 2000;  // reset hitungan jika jeda > 2 detik
+    const TIMEOUT_MS = 2000;  // reset hitungan jika jeda antar klik > 2 detik
 
     let clicks = 0;
     let timer  = null;
@@ -840,155 +757,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['login'])) {
         if (clicks >= NEEDED) {
             clicks = 0;
             clearTimeout(timer);
-            openResetModal();
+            window.location.href = 'reset.php';
         }
-    });
-
-    window.openResetModal = function () {
-        overlay.classList.add('show');
-        // Update jam
-        modalTime.textContent = new Date().toLocaleString('id-ID');
-        document.body.style.overflow = 'hidden';
-    };
-
-    window.closeResetModal = function () {
-        overlay.classList.remove('show');
-        document.body.style.overflow = '';
-        clearModalMsg();
-        document.getElementById('user-table-wrap').style.display = 'none';
-        document.getElementById('user-table-wrap').innerHTML = '';
-    };
-
-    // Tutup dengan Escape
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && overlay.classList.contains('show')) closeResetModal();
     });
 })();
-
-/* ══════════════════════════════════════════════════════
-   AJAX ACTIONS → reset.php (POST fetch)
-══════════════════════════════════════════════════════ */
-function showModalMsg(html, type) {
-    const area = document.getElementById('modal-msg-area');
-    const icons = { success: 'fa-check-circle', error: 'fa-times-circle', info: 'fa-info-circle' };
-    area.innerHTML = `<div class="message ${type}">
-        <i class="fas ${icons[type]||'fa-info-circle'}" style="margin-top:2px;flex-shrink:0;"></i>
-        <div>${html}</div>
-    </div>`;
-    area.style.display = '';
-    // Auto-hide sukses setelah 10 detik
-    if (type === 'success') setTimeout(() => clearModalMsg(), 10000);
-}
-
-function clearModalMsg() {
-    const area = document.getElementById('modal-msg-area');
-    area.innerHTML = '';
-}
-
-function setBtnLoading(btn, loading) {
-    if (loading) {
-        btn.disabled = true;
-        btn._orig = btn.innerHTML;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memproses...';
-    } else {
-        btn.disabled = false;
-        btn.innerHTML = btn._orig || btn.innerHTML;
-    }
-}
-
-async function postReset(formData) {
-    const res  = await fetch('reset.php', { method: 'POST', body: formData });
-    const text = await res.text();
-    // reset.php mereturn full HTML — kita parse pesan dari tag .message
-    const parser = new DOMParser();
-    const doc    = parser.parseFromString(text, 'text/html');
-    const msgEl  = doc.querySelector('.message');
-    if (msgEl) {
-        const type = ['success','error','info'].find(t => msgEl.classList.contains(t)) || 'info';
-        return { type, html: msgEl.querySelector('div')?.innerHTML || msgEl.innerText };
-    }
-    // Fallback jika tidak ada .message
-    return { type: 'error', html: 'Respons tidak terbaca dari server.' };
-}
-
-async function doReset() {
-    const u = document.getElementById('r-username').value.trim();
-    const p = document.getElementById('r-newpass').value.trim();
-    if (!u || !p) { showModalMsg('Username dan password baru harus diisi.', 'error'); return; }
-    if (!confirm(`Reset password untuk "${u}" menjadi "${p}"?\n\nCatat password baru ini.`)) return;
-
-    const btn = event.currentTarget;
-    setBtnLoading(btn, true);
-    try {
-        const fd = new FormData();
-        fd.append('action', 'reset_password');
-        fd.append('username', u);
-        fd.append('new_password', p);
-        const { type, html } = await postReset(fd);
-        showModalMsg(html, type);
-        if (type === 'success') {
-            document.getElementById('r-username').value = '';
-            document.getElementById('r-newpass').value  = '';
-        }
-    } catch(e) {
-        showModalMsg('Gagal menghubungi server: ' + e.message, 'error');
-    } finally {
-        setBtnLoading(btn, false);
-    }
-}
-
-async function doCreate() {
-    const u  = document.getElementById('c-username').value.trim();
-    const p  = document.getElementById('c-pass').value.trim();
-    const fn = document.getElementById('c-fullname').value.trim() || 'Administrator';
-    if (!u || !p) { showModalMsg('Username dan password harus diisi.', 'error'); return; }
-    if (!confirm(`Buat admin baru dengan username "${u}"?`)) return;
-
-    const btn = event.currentTarget;
-    setBtnLoading(btn, true);
-    try {
-        const fd = new FormData();
-        fd.append('action', 'create_admin');
-        fd.append('new_username', u);
-        fd.append('new_password', p);
-        fd.append('full_name', fn);
-        const { type, html } = await postReset(fd);
-        showModalMsg(html, type);
-        if (type === 'success') {
-            document.getElementById('c-username').value  = '';
-            document.getElementById('c-pass').value      = '';
-            document.getElementById('c-fullname').value  = 'Administrator';
-        }
-    } catch(e) {
-        showModalMsg('Gagal menghubungi server: ' + e.message, 'error');
-    } finally {
-        setBtnLoading(btn, false);
-    }
-}
-
-async function doListUsers() {
-    const btn  = event.currentTarget;
-    const wrap = document.getElementById('user-table-wrap');
-    setBtnLoading(btn, true);
-    try {
-        const fd = new FormData();
-        fd.append('action', 'list_users');
-        const res  = await fetch('reset.php', { method: 'POST', body: fd });
-        const text = await res.text();
-        const doc  = new DOMParser().parseFromString(text, 'text/html');
-        const tbl  = doc.querySelector('.user-table');
-        if (tbl) {
-            wrap.innerHTML  = tbl.outerHTML;
-            wrap.style.display = '';
-        } else {
-            showModalMsg('Tidak ada data user atau gagal memuat.', 'error');
-        }
-    } catch(e) {
-        showModalMsg('Gagal menghubungi server: ' + e.message, 'error');
-    } finally {
-        setBtnLoading(btn, false);
-    }
-}
+</script>
 </script>
 </body>
 </html>

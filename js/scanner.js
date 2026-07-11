@@ -1,12 +1,18 @@
 const POS = {
-    cart       : [],
-    lastBarcode: '',
-    lastScanTs : 0,
-    scanBuffer : '',
-    scanTimer  : null,
-    currentSale: null,   // data setelah checkout berhasil
-    strukWidth : 80,
-    recentScans: []      // riwayat scan terakhir (maks 5)
+    cart        : [],
+    lastBarcode : '',
+    lastScanTs  : 0,
+    scanBuffer  : '',
+    scanTimer   : null,
+    currentSale : null,   // data setelah checkout berhasil
+    strukWidth  : 80,
+    recentScans : [],     // riwayat scan terakhir (maks 5)
+    camScanner  : null,   // instance Html5Qrcode yang sedang aktif
+    camFacingMode: 'environment', // 'environment' = kamera belakang, 'user' = depan
+    camBusy     : false,  // cegah double-trigger saat 1 barcode kedetect
+    camReady    : false,  // false selama masa "pemanasan" kamera (cegah baca barcode lama yg masih nyangkut di frame)
+    camWarmupTimer: null,
+    lastAction  : null    // untuk fitur "Urungkan" — { type:'new'|'increment', product_id, prevQty }
 };
 
 // ── INIT ──
@@ -14,8 +20,45 @@ document.addEventListener('DOMContentLoaded', function () {
     setupHardwareScanner();
     setupBarcodeInput();
     renderCart();
-    console.log('POS v4.1 ready — USB/BT scanner + foto produk');
+
+    // Fokus otomatis ke input barcode HANYA di desktop.
+    // Di HP jangan dipaksa fokus supaya keyboard virtual tidak muncul sendiri.
+    if (!isMobileViewport()) {
+        document.getElementById('barcode-input')?.focus();
+    }
+
+    // Buka "kunci" audio browser begitu ada sentuhan/klik pertama,
+    // supaya bunyi beep bisa langsung terdengar (aturan autoplay HP/Safari).
+    // Sekadar resume() saja kadang tidak cukup di iOS Safari — perlu benar-benar
+    // menjalankan oscillator (walau volumenya 0) dalam gesture yang sama.
+    const unlockAudioOnce = () => {
+        const ac = getAudioCtx();
+        if (!ac) return;
+        try {
+            const osc = ac.createOscillator();
+            const gn  = ac.createGain();
+            gn.gain.value = 0;
+            osc.connect(gn); gn.connect(ac.destination);
+            osc.start(ac.currentTime);
+            osc.stop(ac.currentTime + 0.01);
+        } catch (e) {}
+    };
+    document.addEventListener('touchstart', unlockAudioOnce, { once: true, passive: true });
+    document.addEventListener('click', unlockAudioOnce, { once: true });
+
+    console.log('POS v4.3 ready — USB/BT scanner + kamera HP + foto produk');
 });
+
+// ── Deteksi viewport HP (dipakai supaya keyboard tidak muncul otomatis) ──
+function isMobileViewport() {
+    return window.matchMedia('(max-width: 768px)').matches;
+}
+
+// Fokus ke input barcode, tapi hormati aturan "jangan paksa keyboard muncul di HP"
+function focusBarcodeInputSmart() {
+    if (isMobileViewport()) return;
+    document.getElementById('barcode-input')?.focus();
+}
 
 
 // HARDWARE SCANNER (USB HID & Bluetooth HID)
@@ -102,29 +145,168 @@ async function handleBarcodeScan(barcode) {
     if (isRepeat) {
         const existing = POS.cart.find(i => i._barcode === barcode);
         if (existing) {
+            const maxStock = existing.stock ?? Infinity;
+            if (existing.quantity + 1 > maxStock) {
+                showNotif(`⚠️ Stok habis! ${existing.name} (tersedia: ${maxStock} ${existing.unit})`, 'error');
+                playBeep('error');
+                return;
+            }
+            POS.lastAction = { type: 'increment', product_id: existing.product_id, prevQty: existing.quantity };
             existing.quantity += 1;
             renderCart();
             flashCartRow(existing.product_id);
             playBeep('high');
+            showScanNotif(existing, false);
             return;
         }
     }
-
-    playBeep('normal');
 
     try {
         const res  = await fetch(`backend/api/barcode.php?barcode=${encodeURIComponent(barcode)}`);
         const data = await res.json();
 
         if (data.success && data.product) {
-            addToCartDirect(data.product);
+            addToCartDirect(data.product); // beep sukses/error ditangani di sini
             addRecentScan(data.product);
         } else {
+            playBeep('error');
             showNotif(`Produk "${barcode}" tidak ditemukan`, 'error');
             document.getElementById('scan-result').style.display = 'none';
         }
     } catch (err) {
+        playBeep('error');
         showNotif('Error: ' + err.message, 'error');
+    }
+}
+
+// ═══════════════════════════════════════════════════
+// CAMERA SCANNER (kamera HP) — pakai library html5-qrcode
+// ═══════════════════════════════════════════════════
+
+async function openCameraScanner() {
+    const modal = document.getElementById('modal-camera-scan');
+    if (!modal) return;
+
+    if (typeof Html5Qrcode === 'undefined') {
+        showNotif('Library kamera gagal dimuat, cek koneksi internet', 'error');
+        return;
+    }
+
+    // Kamera butuh HTTPS (atau localhost) — beri tahu kalau ditolak browser
+    modal.classList.add('show');
+    POS.camBusy = false;
+
+    try {
+        if (!POS.camScanner) {
+            POS.camScanner = new Html5Qrcode('camera-scan-reader');
+        }
+        await POS.camScanner.start(
+            { facingMode: POS.camFacingMode },
+            {
+                fps: 10,
+                qrbox: { width: 260, height: 160 },
+                aspectRatio: 1.0
+            },
+            onCameraDetected,
+            () => { /* frame tanpa barcode — abaikan, jangan spam error */ }
+        );
+        checkTorchSupport();
+
+        // ── Masa "pemanasan" kamera ──
+        // Cegah pembacaan barcode produk SEBELUMNYA yang masih nyangkut di frame
+        // saat modal baru dibuka lagi (penyebab qty tiba-tiba nambah sendiri).
+        POS.camReady = false;
+        clearTimeout(POS.camWarmupTimer);
+        POS.camWarmupTimer = setTimeout(() => { POS.camReady = true; }, 900);
+    } catch (err) {
+        showNotif('Tidak bisa akses kamera: ' + (err?.message || err), 'error');
+        closeCameraScanner();
+    }
+}
+
+async function onCameraDetected(decodedText) {
+    if (POS.camBusy) return;   // masih cooldown dari scan sebelumnya
+    if (!POS.camReady) return; // masih masa pemanasan — abaikan frame lama
+    POS.camBusy = true;
+
+    const code = (decodedText || '').trim();
+    handleBarcodeScan(code); // beep ditangani di dalam handleBarcodeScan / addToCartDirect
+    flashCameraCaption();
+
+    // Kamera TETAP terbuka supaya bisa langsung scan produk berikutnya
+    // tanpa perlu buka-tutup modal lagi. Beri jeda singkat dulu (cooldown)
+    // supaya barcode yang sama tidak langsung kebaca dobel.
+    POS.camReady = false;
+    clearTimeout(POS.camWarmupTimer);
+    POS.camWarmupTimer = setTimeout(() => {
+        POS.camReady = true;
+        POS.camBusy  = false;
+    }, 1300);
+}
+
+// Kedipan hijau singkat pada frame kamera sebagai tanda "berhasil discan"
+// (dibutuhkan karena modal tidak lagi menutup otomatis setelah scan)
+function flashCameraCaption() {
+    const frame = document.querySelector('.scan-frame-overlay');
+    if (!frame) return;
+    frame.style.borderColor = '#38a169';
+    frame.style.boxShadow = '0 0 0 2000px rgba(56,161,105,.25)';
+    setTimeout(() => {
+        frame.style.borderColor = '';
+        frame.style.boxShadow = '';
+    }, 350);
+}
+
+async function closeCameraScanner() {
+    const modal = document.getElementById('modal-camera-scan');
+    if (modal) modal.classList.remove('show');
+
+    clearTimeout(POS.camWarmupTimer);
+    POS.camReady = false;
+
+    if (POS.camScanner) {
+        try { await POS.camScanner.stop(); }
+        catch (e) { /* sudah berhenti / belum sempat start, abaikan */ }
+    }
+
+    const torchBtn = document.getElementById('btn-torch');
+    if (torchBtn) { torchBtn.style.display = 'none'; torchBtn.dataset.on = 'false'; torchBtn.style.background = ''; }
+
+    focusBarcodeInputSmart();
+}
+
+async function switchCameraScanner() {
+    POS.camFacingMode = POS.camFacingMode === 'environment' ? 'user' : 'environment';
+    try {
+        if (POS.camScanner) await POS.camScanner.stop();
+    } catch (e) {}
+    openCameraScanner();
+}
+
+function checkTorchSupport() {
+    const torchBtn = document.getElementById('btn-torch');
+    if (!torchBtn || !POS.camScanner) return;
+    try {
+        const caps = POS.camScanner.getRunningTrackCapabilities
+            ? POS.camScanner.getRunningTrackCapabilities()
+            : {};
+        torchBtn.style.display = caps && caps.torch ? 'flex' : 'none';
+        torchBtn.dataset.on = 'false';
+    } catch (e) {
+        torchBtn.style.display = 'none';
+    }
+}
+
+async function toggleTorchScanner() {
+    const torchBtn = document.getElementById('btn-torch');
+    if (!torchBtn || !POS.camScanner) return;
+    const isOn = torchBtn.dataset.on === 'true';
+    try {
+        await POS.camScanner.applyVideoConstraints({ advanced: [{ torch: !isOn }] });
+        torchBtn.dataset.on = (!isOn).toString();
+        torchBtn.style.background = !isOn ? '#faf089' : '';
+    } catch (e) {
+        showNotif('Lampu kilat tidak didukung di perangkat ini', 'warning');
     }
 }
 
@@ -143,20 +325,26 @@ function addToCartDirect(p) {
         return;
     }
 
+    let cartItem;
     if (existing) {
+        POS.lastAction = { type: 'increment', product_id: id, prevQty: existing.quantity };
         existing.quantity += 1;
+        existing.stock = stock; // sinkronkan batas stok terbaru
         flashCartRow(id);
-       
+        cartItem = existing;
     } else {
-        POS.cart.push({
+        cartItem = {
             product_id : id,
             _barcode   : p.barcode,
             name       : p.name,
             price      : parseFloat(p.selling_price),
             quantity   : 1,
             unit       : unit,
+            stock      : stock,
             photo_url  : p.photo_url || null,
-        });
+        };
+        POS.lastAction = { type: 'new', product_id: id, prevQty: 0 };
+        POS.cart.push(cartItem);
     }
 
     // Tampilkan foto produk 5 detik lalu hilang
@@ -164,10 +352,11 @@ function addToCartDirect(p) {
 
     document.getElementById('scan-result').style.display = 'none';
     document.getElementById('barcode-input').value = '';
-    document.getElementById('barcode-input').focus();
+    focusBarcodeInputSmart();
 
     renderCart();
     playBeep('normal');
+    showScanNotif(cartItem, !existing);
 }
 
 // Efek kilat pada baris keranjang yang berubah
@@ -338,11 +527,17 @@ function addToCart() {
         return;
     }
 
+    let cartItem;
     if (existing) {
+        POS.lastAction = { type: 'increment', product_id: id, prevQty: existing.quantity };
         existing.quantity += qty;
+        existing.stock = stock;
+        cartItem = existing;
     } else {
         const barcode = document.getElementById('card-product-barcode')?.value || '';
-        POS.cart.push({ product_id: id, _barcode: barcode, name, price, quantity: qty, unit, photo_url: photo });
+        cartItem = { product_id: id, _barcode: barcode, name, price, quantity: qty, unit, stock, photo_url: photo };
+        POS.lastAction = { type: 'new', product_id: id, prevQty: 0 };
+        POS.cart.push(cartItem);
     }
 
     // Tampilkan foto produk hanya saat tombol Tambah diklik
@@ -354,9 +549,10 @@ function addToCart() {
 
     document.getElementById('scan-result').style.display = 'none';
     document.getElementById('barcode-input').value = '';
-    document.getElementById('barcode-input').focus();
+    focusBarcodeInputSmart();
 
     renderCart();
+    showScanNotif(cartItem, !existing);
 }
 
 function renderCart() {
@@ -374,6 +570,9 @@ function renderCart() {
         if (checkout)  checkout.disabled = true;
         if (countBadge) countBadge.textContent = '0 item';
         setTotals(0, 0);
+        updateMobileCartBar(0, 0);
+        renderQuickCartDrawer(0);
+        renderCameraScanList();
         return;
     }
 
@@ -413,6 +612,109 @@ function renderCart() {
     if (checkout)   checkout.disabled = false;
     if (countBadge) countBadge.textContent = `${POS.cart.length} produk`;
     setTotals(total, totalQty);
+    updateMobileCartBar(total, totalQty);
+    renderQuickCartDrawer(total);
+    renderCameraScanList(POS.lastAction ? POS.lastAction.product_id : null);
+}
+
+// ── Bar keranjang mini yang menempel di layar HP ──
+// Selalu terlihat tanpa perlu scroll, supaya user langsung tahu apa saja
+// yang sudah discan tanpa harus turun ke panel keranjang.
+function updateMobileCartBar(total, qty) {
+    const bar = document.getElementById('mobile-cart-bar');
+    if (!bar) return;
+
+    if (!POS.cart.length) {
+        bar.classList.add('hide');
+        toggleQuickCart(false);
+        return;
+    }
+    bar.classList.remove('hide');
+
+    const countEl = document.getElementById('mcb-count');
+    const totalEl = document.getElementById('mcb-total');
+    if (countEl) countEl.textContent = `${POS.cart.length} produk · ${qty} item`;
+    if (totalEl) totalEl.textContent = `Rp ${fmt(total)}`;
+}
+
+// ── Drawer daftar produk + qty — dibuka dengan tap mini cart bar ──
+// Di sinilah user bisa langsung lihat & ubah qty tiap produk tanpa scroll
+// atau menutup kamera terlebih dahulu.
+// ── Daftar produk di DALAM modal kamera — update live tiap scan ──
+// Sebelumnya elemen ini ada di HTML tapi tidak pernah diisi, jadi user
+// scan berkali-kali tapi daftarnya kelihatan kosong terus. Sekarang
+// disinkronkan setiap kali renderCart() jalan. Qty pakai tombol +/- saja
+// (bukan input angka) supaya keyboard HP tidak ikut muncul saat disentuh.
+let _cclLastFlashPid = null;
+function renderCameraScanList(flashPid) {
+    const body      = document.getElementById('ccl-body');
+    if (!body) return; // modal kamera belum ada di halaman ini
+    const badge     = document.getElementById('ccl-count-badge');
+    const doneCount = document.getElementById('ccl-done-count');
+
+    const totalQty = POS.cart.reduce((s, i) => s + i.quantity, 0);
+    if (badge)     badge.textContent     = `${totalQty} item`;
+    if (doneCount) doneCount.textContent = POS.cart.length;
+
+    if (!POS.cart.length) {
+        body.innerHTML = `<div class="ccl-empty">Belum ada produk discan</div>`;
+        return;
+    }
+
+    body.innerHTML = POS.cart.map((item, idx) => {
+        const isFlash = flashPid != null && item.product_id === flashPid;
+        return `<div class="ccl-row${isFlash ? ' flash' : ''}" data-pid="${item.product_id}">
+            <div class="ccl-name">${esc(item.name)}</div>
+            <div class="ccl-qty">
+                <button type="button" onclick="changeCartQty(${idx},-1)"><i class="fas fa-minus"></i></button>
+                <span>${item.quantity}</span>
+                <button type="button" onclick="changeCartQty(${idx},1)"><i class="fas fa-plus"></i></button>
+            </div>
+            <button type="button" class="ccl-remove" onclick="removeCartItem(${idx})"><i class="fas fa-times"></i></button>
+        </div>`;
+    }).join('');
+
+    // Baris terbaru langsung terlihat tanpa perlu geser
+    body.scrollTop = body.scrollHeight;
+}
+
+function renderQuickCartDrawer(total) {
+    const list    = document.getElementById('qcd-list');
+    const totalEl = document.getElementById('qcd-total-amount');
+    if (!list) return;
+
+    if (!POS.cart.length) {
+        list.innerHTML = `<div class="qcd-empty"><i class="fas fa-barcode" style="font-size:26px;display:block;margin-bottom:8px;opacity:.4;"></i>Belum ada produk discan</div>`;
+    } else {
+        list.innerHTML = POS.cart.map((item, idx) => {
+            const sub = item.price * item.quantity;
+            return `<div class="qcd-item" data-pid="${item.product_id}">
+                <div class="qcd-item-info">
+                    <div class="qcd-item-name">${esc(item.name)}</div>
+                    <div class="qcd-item-price">Rp ${fmt(item.price)}/${item.unit}</div>
+                </div>
+                <div class="qty-control">
+                    <button class="qty-btn" onclick="changeCartQty(${idx},-1)"><i class="fas fa-minus"></i></button>
+                    <input type="number" class="qty-input" value="${item.quantity}" min="1"
+                           onchange="setCartQty(${idx},this.value)">
+                    <button class="qty-btn" onclick="changeCartQty(${idx},1)"><i class="fas fa-plus"></i></button>
+                </div>
+                <div class="qcd-item-sub">Rp ${fmt(sub)}</div>
+                <button class="qcd-remove" onclick="removeCartItem(${idx})"><i class="fas fa-times"></i></button>
+            </div>`;
+        }).join('');
+    }
+
+    if (totalEl) totalEl.textContent = `Rp ${fmt(total ?? POS.cart.reduce((s,i)=>s+i.price*i.quantity,0))}`;
+}
+
+function toggleQuickCart(forceState) {
+    const drawer   = document.getElementById('quick-cart-drawer');
+    const backdrop = document.getElementById('quick-cart-backdrop');
+    if (!drawer || !backdrop) return;
+    const show = typeof forceState === 'boolean' ? forceState : !drawer.classList.contains('show');
+    drawer.classList.toggle('show', show);
+    backdrop.classList.toggle('show', show);
 }
 
 function setTotals(total, qty) {
@@ -767,8 +1069,8 @@ function _doneAfterPrint(iframe) {
 
 function closeStrukModal() {
     document.getElementById('modal-struk').classList.remove('show');
-    // Fokus kembali ke input barcode
-    setTimeout(() => document.getElementById('barcode-input')?.focus(), 100);
+    // Fokus kembali ke input barcode (hanya di desktop)
+    setTimeout(() => focusBarcodeInputSmart(), 100);
 }
 
 // RECENT SCANS
@@ -800,38 +1102,69 @@ function esc(s) {
     return d.innerHTML;
 }
 
+// ── Audio context tunggal, dibuka/di-resume sejak sentuhan pertama ──
+// Membuat AudioContext baru tiap beep sering gagal berbunyi di HP (Safari/Chrome
+// Android memblokir suara sampai ada gesture user + context dalam status 'running').
+let _audioCtx = null;
+function getAudioCtx() {
+    try {
+        if (!_audioCtx) {
+            _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (_audioCtx.state === 'suspended') {
+            _audioCtx.resume().catch(() => {});
+        }
+        return _audioCtx;
+    } catch (e) {
+        return null;
+    }
+}
+
 function playBeep(tone) {
     // tone: 'normal' (scan baru), 'high' (lipat-ganda), 'error' (stok habis)
-    try {
-        const ac  = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ac.createOscillator();
-        const gn  = ac.createGain();
-        osc.connect(gn); gn.connect(ac.destination);
+    const ac = getAudioCtx();
+    if (!ac) return;
 
-        if (tone === 'high') {
-            osc.frequency.setValueAtTime(880, ac.currentTime);
-            osc.frequency.setValueAtTime(1200, ac.currentTime + .07);
-            osc.type = 'sine';
-            gn.gain.setValueAtTime(.2, ac.currentTime);
-            gn.gain.exponentialRampToValueAtTime(.01, ac.currentTime + .15);
-            osc.start(ac.currentTime);
-            osc.stop(ac.currentTime + .15);
-        } else if (tone === 'error') {
-            osc.frequency.value = 280;
-            osc.type = 'square';
-            gn.gain.setValueAtTime(.15, ac.currentTime);
-            gn.gain.exponentialRampToValueAtTime(.01, ac.currentTime + .2);
-            osc.start(ac.currentTime);
-            osc.stop(ac.currentTime + .2);
-        } else {
-            osc.frequency.value = 880;
-            osc.type = 'sine';
-            gn.gain.setValueAtTime(.25, ac.currentTime);
-            gn.gain.exponentialRampToValueAtTime(.01, ac.currentTime + .08);
-            osc.start(ac.currentTime);
-            osc.stop(ac.currentTime + .08);
-        }
-    } catch(e) {}
+    const fire = () => {
+        try {
+            const osc = ac.createOscillator();
+            const gn  = ac.createGain();
+            osc.connect(gn); gn.connect(ac.destination);
+
+            if (tone === 'high') {
+                osc.frequency.setValueAtTime(880, ac.currentTime);
+                osc.frequency.setValueAtTime(1200, ac.currentTime + .07);
+                osc.type = 'sine';
+                gn.gain.setValueAtTime(.7, ac.currentTime);
+                gn.gain.exponentialRampToValueAtTime(.01, ac.currentTime + .18);
+                osc.start(ac.currentTime);
+                osc.stop(ac.currentTime + .18);
+            } else if (tone === 'error') {
+                osc.frequency.value = 280;
+                osc.type = 'square';
+                gn.gain.setValueAtTime(.6, ac.currentTime);
+                gn.gain.exponentialRampToValueAtTime(.01, ac.currentTime + .25);
+                osc.start(ac.currentTime);
+                osc.stop(ac.currentTime + .25);
+            } else {
+                osc.frequency.value = 880;
+                osc.type = 'sine';
+                gn.gain.setValueAtTime(.8, ac.currentTime);
+                gn.gain.exponentialRampToValueAtTime(.01, ac.currentTime + .12);
+                osc.start(ac.currentTime);
+                osc.stop(ac.currentTime + .12);
+            }
+        } catch (e) {}
+    };
+
+    // Kalau context masih 'suspended' (belum sempat resume dari gesture
+    // sebelumnya), tunggu resume() selesai dulu baru bunyikan — supaya
+    // beep pertama tidak hilang diam-diam.
+    if (ac.state === 'suspended') {
+        ac.resume().then(fire).catch(() => {});
+    } else {
+        fire();
+    }
 }
 
 let notifTimer = null;
@@ -849,6 +1182,48 @@ function showNotif(msg, type = 'info') {
         div.style.animation = 'notifOut .3s ease forwards';
         setTimeout(() => div.remove(), 300);
     }, 2800);
+}
+
+// ── Notifikasi khusus tiap produk masuk/bertambah di keranjang ──
+// Selalu tampilkan nama produk + qty terkini, plus tombol "Urungkan"
+// supaya scan yang tidak disengaja (mis. barcode lama kebaca ulang) mudah dibatalkan.
+function showScanNotif(item, isNew) {
+    if (!item) return;
+    document.querySelectorAll('.notif').forEach(n => n.remove());
+    clearTimeout(notifTimer);
+
+    const div = document.createElement('div');
+    div.className = 'notif success';
+    const msg = isNew
+        ? `${esc(item.name)} ditambahkan · ${item.quantity} ${item.unit}`
+        : `${esc(item.name)} +1 → jadi ${item.quantity} ${item.unit}`;
+    div.innerHTML =
+        `<span>✅</span><span style="flex:1">${msg}</span>` +
+        `<button type="button" class="notif-undo-btn" onclick="undoLastScan(this)">Urungkan</button>`;
+    document.body.appendChild(div);
+
+    notifTimer = setTimeout(() => {
+        div.style.animation = 'notifOut .3s ease forwards';
+        setTimeout(() => div.remove(), 300);
+    }, 3500);
+}
+
+function undoLastScan(btnEl) {
+    const action = POS.lastAction;
+    if (!action) return;
+
+    if (action.type === 'new') {
+        POS.cart = POS.cart.filter(i => i.product_id !== action.product_id);
+    } else {
+        const item = POS.cart.find(i => i.product_id === action.product_id);
+        if (item) item.quantity = action.prevQty;
+    }
+
+    POS.lastAction = null;
+    renderCart();
+
+    if (btnEl) btnEl.closest('.notif')?.remove();
+    showNotif('Scan terakhir dibatalkan', 'info');
 }
 
 // Store config
